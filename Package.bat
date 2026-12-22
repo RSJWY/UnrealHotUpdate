@@ -14,9 +14,10 @@ setlocal enabledelayedexpansion
 :: ============================================================
 
 :: Configuration paths
-set "UE_EDITOR=D:\UE5.7\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
-set "UAT=D:\UE5.7\UE_5.7\Engine\Build\BatchFiles\RunUAT.bat"
-set "PROJECT=E:\Test\HotPatch\GameUpdate\GameUpdate.uproject"
+set "UE_ROOT=D:\Unreal\UE_5.9"
+set "UE_EDITOR=%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+set "UAT=%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat"
+set "PROJECT=%~dp0GameUpdate.uproject"
 
 :: Check parameters
 if "%~1"=="" goto :show_help
