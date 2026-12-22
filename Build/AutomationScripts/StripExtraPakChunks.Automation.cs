@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -181,8 +182,12 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
 
         Logger.LogInformation("CreateNonAssetPak: Creating {Pak} with {Count} file(s)", pakPath, files.Count);
 
-        // 运行 UnrealPak
-        string UnrealPakPath = Path.Combine(CmdEnv.LocalRoot, "Engine", "Binaries", "Win64", "UnrealPak.exe");
+        // 运行 UnrealPak（按 UAT 主机平台解析：Windows 用 Binaries/Win64/UnrealPak.exe，Mac/Linux 用 Binaries/<Host>/UnrealPak）
+        string hostBinariesDir = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "Win64"
+            : (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "Mac" : "Linux");
+        string UnrealPakPath = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            ? Path.Combine(CmdEnv.LocalRoot, "Engine", "Binaries", hostBinariesDir, "UnrealPak.exe")
+            : Path.Combine(CmdEnv.LocalRoot, "Engine", "Binaries", hostBinariesDir, "UnrealPak");
         string fullArgs = MakePathSafeToUseWithCommandLine(Params.RawProjectPath.FullName) + " " + arguments;
         RunAndLog(CmdEnv, UnrealPakPath, fullArgs, Options: ERunOptions.Default | ERunOptions.UTF8Output);
     }

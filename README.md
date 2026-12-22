@@ -1,6 +1,6 @@
 # HotUpdatePlugin
 
-Unreal Engine 5.7 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、增量/差异更新、版本对比和运行时补丁下载挂载。
+Unreal Engine 5.9 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、增量/差异更新、版本对比和运行时补丁下载挂载。
 
 ## 目录
 
@@ -21,7 +21,7 @@ Unreal Engine 5.7 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 |------|------|
 | 运行时热更新 | 检测版本 → 下载补丁 → 挂载 Pak/IoStore，全流程自动化 |
 | 增量更新 | 基于 IoStore/Pak 容器级别的差异下载，仅下载哈希变化的容器 |
-| 多平台下载 | HTTP 下载器（桌面）、Android 原生 DownloadManager、iOS NSURLSession 后台传输，支持暂停/恢复/重试 |
+| 多平台下载 | HTTP 下载器（Windows/Mac/Linux，以及当前 Android/iOS 工厂路径），支持暂停/恢复/重试 |
 | Pak/IoStore 挂载 | 运行时动态挂载/卸载 Pak/IoStore 文件，支持加密密钥注册 |
 | 版本管理 | JSON 清单格式（latest.json 两步发现），支持链式更新（1.0.0 → 1.0.1 → 1.0.2） |
 | 编辑器工具 | 4 合 1 Slate 面板：基础包构建、热更包打包、版本对比、Pak 查看器 |
@@ -32,10 +32,13 @@ Unreal Engine 5.7 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 
 ## 环境要求
 
-- Unreal Engine 5.7
+- Unreal Engine 5.9
 - Visual Studio 2022 / Rider
 - Android SDK（Android 打包需要）
-- Windows / Android / iOS 平台
+- Linux 工具链（Linux 打包需要；本机原生构建或 Windows 交叉编译按引擎要求配置）
+- 目标平台：Windows / Android / iOS / Linux
+
+> **Linux 验证状态**：Linux 平台枚举、打包参数、工具路径、UI 和版本管理代码已接入，Win64 编辑器模块已编译链接通过；Linux 目标打包及 Linux 客户端的下载、校验和挂载尚未实测。
 
 ## 快速开始
 
@@ -130,7 +133,7 @@ UnrealEditor-Cmd GameUpdate -run=HotUpdate -mode=patch -version=1.0.1 -baseversi
 | `-mode=` | both | 打包模式：`base`（基础包）或 `patch`（补丁包） |
 | `-version=` | both | 版本号（如 `1.0.0`） |
 | `-baseversion=` | patch | 基础版本号（patch 模式必需） |
-| `-platform=` | both | 目标平台：`Windows`、`Android`、`IOS` |
+| `-platform=` | both | 目标平台：`Windows`、`Android`、`IOS`、`Linux` |
 | `-output=` | both | 输出目录路径（可选，有默认值） |
 | `-manifest=` | patch | 基础版本 manifest.json 路径（可选，自动搜索 `HotUpdateVersions/<ver>/` 和 `BaseVersionBuilds/<ver>/`） |
 | `-shipping` | base | 发布版本构建（默认 Development） |
@@ -208,12 +211,15 @@ python upload_hotpatch.py
     },
     "Android": {
       "manifestUrl": "http://your-server.com/hotpatch/1.0.1/Android/manifest.json"
+    },
+    "Linux": {
+      "manifestUrl": "http://your-server.com/hotpatch/1.0.1/Linux/manifest.json"
     }
   }
 }
 ```
 
-> **提示**：使用前需修改脚本中的 `HOST`、`REMOTE_BASE`、`UPLOAD_ITEMS`、`LATEST_VERSIONS` 等配置项。运行时客户端根据当前平台自动选择对应的 manifestUrl，若 `platforms` 中无当前平台则报错。
+> **提示**：使用前需修改脚本中的 `HOST`、`REMOTE_BASE`、`UPLOAD_ITEMS`、`LATEST_VERSIONS` 等配置项。运行时客户端根据当前平台自动选择对应的 manifestUrl，若 `platforms` 中无当前平台则报错。普通 Linux 游戏包的平台键为 `Linux`；Client/Server 等目标变体以 `FPlatformProperties::PlatformName()` 的实际返回值为准（如 `LinuxClient`、`LinuxServer`）。
 
 ## 分包功能
 
@@ -327,8 +333,8 @@ EHotUpdateChunkState State = HotUpdateManager->GetChunkState(ChunkId);
 | `UHotUpdateManager` | 核心调度器，流程：CheckForUpdate → StartDownload → ApplyUpdate |
 | `UHotUpdateDownloaderBase` | 下载器抽象基类，定义统一接口和工厂方法 `CreateDownloader()` |
 | `UHotUpdateHttpDownloader` | HTTP 并发下载（Windows/Mac/Linux），基于 UE FHttpModule，暂停/恢复/断点续传 |
-| `UHotUpdateAndroidDownloader` | Android 原生下载，通过 JNI 调用 DownloadManager API，App 挂起后继续下载 |
-| `UHotUpdateIOSDownloader` | iOS 后台下载，通过 NSURLSession background transfer，App 进入后台后继续下载 |
+| `UHotUpdateAndroidDownloader` | Android 原生下载器占位类，当前工厂未使用 |
+| `UHotUpdateIOSDownloader` | iOS 原生下载器占位类，当前工厂未使用 |
 | `UHotUpdatePakManager` | Pak/IoStore 挂载/卸载/校验，支持两种容器格式，加密密钥注册 |
 | `UHotUpdateManifestParser` | JSON 清单解析/保存，支持 IoStore 和 Pak 格式字段 |
 | `UHotUpdateIncrementalCalculator` | 增量差异计算（容器级别） |
@@ -339,30 +345,27 @@ EHotUpdateChunkState State = HotUpdateManager->GetChunkState(ChunkId);
 
 ### 下载模块架构
 
-下载模块使用工厂模式，在编译时根据目标平台选择下载器实现：
+下载模块使用工厂模式，在编译时根据目标平台选择下载器实现。当前工厂在 Android、iOS 和桌面平台都实例化 `UHotUpdateHttpDownloader`；Android/iOS 原生下载器类仍是占位实现，尚未接入工厂：
 
 ```cpp
 UHotUpdateDownloaderBase* UHotUpdateDownloaderBase::CreateDownloader(UObject* Outer)
 {
 #if PLATFORM_ANDROID
-    return NewObject<UHotUpdateAndroidDownloader>(Outer);
+    return NewObject<UHotUpdateHttpDownloader>(Outer);
 #elif PLATFORM_IOS
-    return NewObject<UHotUpdateIOSDownloader>(Outer);
+    return NewObject<UHotUpdateHttpDownloader>(Outer);
 #else
     return NewObject<UHotUpdateHttpDownloader>(Outer);
 #endif
 }
 ```
 
-**三平台实现对比**：
+**当前下载实现对比**：
 
-| 特性 | HttpDownloader（桌面） | AndroidDownloader | IOSDownloader |
-|------|----------------------|-------------------|----------------|
-| 下载引擎 | UE FHttpModule（IHttpRequest） | Android DownloadManager（JNI） | NSURLSession background transfer |
-| 并发控制 | ActiveRequests 数组，上限 MaxConcurrentDownloads | JNI EnqueueDownloadRequest | FIOSSessionWrapper |
-| 暂停/恢复 | 取消请求 + 保留临时文件，HTTP Range 续传 | RemoveDownload + 重新入队 | NSURLSessionDownloadTask suspend/resume |
-| 进度追踪 | HTTP 回调 | 定时器轮询 JNI 状态 | delegate 回调 + 定时器 |
-| 后台下载 | 不支持 | 支持（DownloadManager） | 支持（background session） |
+| 平台 | 当前下载器 | 后台下载 |
+|------|-----------|----------|
+| Windows/Mac/Linux | `UHotUpdateHttpDownloader`（UE FHttpModule），支持并发、暂停/恢复和 HTTP Range 断点续传 | 不支持 |
+| Android/iOS | 当前同样使用 `UHotUpdateHttpDownloader`；原生下载器为占位实现 | 不支持（原生后台下载未接入） |
 
 所有下载器共享同一任务队列模式：`PendingTasks → ActiveTasks → CompletedTasks`。基类 `UHotUpdateDownloaderBase` 提供了 `AddDownloadTasks` 和 `AddContainerDownloadTasks` 的默认实现（遍历调用 `AddDownloadTask`），子类只需重写单任务接口。
 
@@ -455,8 +458,8 @@ GameUpdate/
 │       │   │   ├── Download/        # 下载相关
 │       │   │   │   ├── HotUpdateDownloaderBase.h     # 下载器抽象基类 + 工厂
 │       │   │   │   ├── HotUpdateHttpDownloader.h     # HTTP 下载器（桌面平台）
-│       │   │   │   ├── HotUpdateAndroidDownloader.h  # Android 原生下载器
-│       │   │   │   └── HotUpdateIOSDownloader.h     # iOS 后台下载器
+│       │   │   │   ├── HotUpdateAndroidDownloader.h  # Android 原生下载器占位类
+│       │   │   │   └── HotUpdateIOSDownloader.h     # iOS 原生下载器占位类
 │       │   │   ├── Manifest/        # 清单相关
 │       │   │   │   ├── HotUpdateManifest.h           # 清单数据结构与解析
 │       │   │   └── Pak/             # Pak 管理
@@ -553,13 +556,13 @@ LogHotUpdateEditor=Verbose
 
 ### 支持哪些平台？下载器如何选择？
 
-当前支持 Windows、Android 和 iOS 平台。下载模块在编译时根据目标平台自动选择实现：
+打包工具支持 Windows、Android、iOS 和 Linux 目标平台。运行时当前统一使用 HTTP 下载器；Linux 的代码路径已接入，但目标打包和客户端运行尚未实测：
 
-| 平台 | 下载器 | 后台下载 |
+| 平台 | 当前下载器 | 后台下载 |
 |------|--------|----------|
 | Windows/Mac/Linux | `UHotUpdateHttpDownloader`（UE FHttpModule） | 不支持 |
-| Android | `UHotUpdateAndroidDownloader`（JNI + DownloadManager） | 支持 |
-| iOS | `UHotUpdateIOSDownloader`（NSURLSession background transfer） | 支持 |
+| Android | `UHotUpdateHttpDownloader`；原生 DownloadManager 类为占位实现 | 不支持 |
+| iOS | `UHotUpdateHttpDownloader`；原生 NSURLSession 类为占位实现 | 不支持 |
 
 平台选择通过 `UHotUpdateDownloaderBase::CreateDownloader()` 工厂方法在编译时决定（`#if PLATFORM_*`），非运行时多态。
 
@@ -584,7 +587,8 @@ LogHotUpdateEditor=Verbose
 {
   "platforms": {
     "Windows": { "manifestUrl": "http://server/hotpatch/1.0.1/Windows/manifest.json" },
-    "Android": { "manifestUrl": "http://server/hotpatch/1.0.1/Android/manifest.json" }
+    "Android": { "manifestUrl": "http://server/hotpatch/1.0.1/Android/manifest.json" },
+    "Linux": { "manifestUrl": "http://server/hotpatch/1.0.1/Linux/manifest.json" }
   }
 }
 ```
