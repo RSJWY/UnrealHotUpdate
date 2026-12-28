@@ -19,7 +19,7 @@ Unreal Engine 5.9 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 
 | 功能 | 说明 |
 |------|------|
-| 运行时热更新 | 检测版本 → 下载补丁 → 挂载 Pak/IoStore，全流程自动化 |
+| 运行时热更新 | 支持联机更新（HTTP 下载）与本地模式（手动拷贝热更资源后复制安装），共用差异对比、SHA1 校验与挂载流程 |
 | 增量更新 | 基于 IoStore/Pak 容器级别的差异下载，仅下载哈希变化的容器 |
 | 多平台下载 | HTTP 下载器（Windows/Mac/Linux，以及当前 Android/iOS 工厂路径），支持暂停/恢复/重试 |
 | Pak/IoStore 挂载 | 运行时动态挂载/卸载 Pak/IoStore 文件，支持加密密钥注册 |
@@ -59,10 +59,45 @@ Unreal Engine 5.9 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 
 ```ini
 [Server]
-; ManifestUrl 指向 latest.json（版本发现入口），不是 manifest.json 本身
+; ManifestUrl 指向 latest.json（版本发现入口），不是 manifest.json 本身（仅联机模式使用）
 ManifestUrl="http://your-server.com/hotpatch/latest.json"
 ResourceBaseUrl="http://your-server.com/hotpatch/"
+
+[Storage]
+LocalPakDirectory="Saved/HotUpdate"
+LocalSourceDirectory="LocalHotUpdate"
+
+[Behavior]
+UpdateMode=Online
 ```
+
+### 本地模式与联机更新模式
+
+通过 `HotUpdate.ini` 的 `[Behavior] UpdateMode` 切换（不区分大小写，默认 `Online`）：
+
+- **联机更新模式（`UpdateMode=Online`）**：沿用 HTTP 请求 `ManifestUrl`（`latest.json`）→ 请求对应平台的 `manifestUrl`（`manifest.json`）→ 并发下载差异容器 → 校验挂载。
+- **本地模式（`UpdateMode=Local`）**：不发起任何网络请求。将热更构建产物手动拷贝到 `LocalSourceDirectory`（相对路径基于 `ProjectDir`，打包后 `<包根>/<项目名>/`，也可填绝对路径），插件读取本地清单并对比已安装版本，在后台把差异容器复制到 `LocalPakDirectory`（`LocalPakDirectory/<ContainerVersion>/...`），随后执行相同的大小/SHA1 校验、挂载和版本持久化。
+
+本地模式支持的 `LocalSourceDirectory` 内容（三选一即可）：
+
+1. **完整服务器目录（推荐）**：直接把原本要部署到服务器的目录拷过来，`latest.json` 中的 `manifestUrl` 可以是 HTTP 地址也可以是相对路径，插件会自动映射到本地版本目录：
+   ```text
+   LocalHotUpdate/
+   ├── latest.json
+   └── 0.2/
+       └── Windows/
+           ├── manifest.json
+           └── Paks/Patch_0.2_P.pak
+   ```
+2. **单个清单目录**：直接包含 `manifest.json` 和 `Paks/` 的目录（如 `Saved/HotUpdateVersions/0.2/Windows/`）。
+3. **多版本目录根目录**：没有 `latest.json` 时递归搜索 `manifest.json`，优先匹配当前平台目录并取版本号最高的一份。
+
+其他说明：
+
+- 若源目录已存在某个文件，但内容（大小或哈希）与目标目录一致，本地复制会自动跳过；目标文件已手动提前放到正确版本目录且哈希正确时也可直接复用。
+- 手动拷贝时务必同时拷贝版本目录下的 `manifest.json` 与 `Paks/`（或 `*.utoc`/`*.ucas`）。源文件缺失或大小不符会在复制前报错，界面可修正文件后点“重新检查”。
+- 本地模式同样支持 `bAutoDownload`（为 `False` 时界面显示“安装本地更新”按钮）和 `bAutoEnterTargetMap`；重启后会自动挂载已安装补丁。
+- 蓝图/C++ 也可在 `CheckForUpdate()` 前调用 `SetUpdateMode(Local)` / `SetUpdateMode(Online)` 临时切换（优先于 ini 的 `UpdateMode`），本地源目录读取 ini 中的 `LocalSourceDirectory`。
 
 同时在 `Config/DefaultEngine.ini` 中配置自定义 AssetManager（分包必需）：
 
@@ -507,8 +542,10 @@ DownloadTimeout=300.0                                      ; >=10
 [Storage]
 LocalPakDirectory="Saved/HotUpdate"
 bAutoCleanupOldVersions=True
+LocalSourceDirectory="LocalHotUpdate"                    ; Local 模式手动拷贝资源目录（绝对路径或相对 ProjectDir）
 
 [Behavior]
+UpdateMode=Online                                          ; Online=联机 HTTP 下载；Local=本地拷贝
 bAutoCheckOnStartup=True
 bAutoDownload=True                                         ; 检测到更新后自动下载
 
