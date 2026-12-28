@@ -1,0 +1,4 @@
+[submodule "Plugins/HotUpdatePlugin"]
+	path = Plugins/HotUpdatePlugin
+	url = https://github.com/RSJWY/UnrealHotUpdatePlugins.git
+	branch = main
