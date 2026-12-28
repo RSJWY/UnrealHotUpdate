@@ -50,14 +50,18 @@ Unreal Engine 5.9 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 
 ### 配置热更新服务器
 
-编辑 `Config/DefaultGame.ini`，填写服务器地址：
+编辑运行时配置文件 `HotUpdate/HotUpdate.ini`（首次运行若不存在会自动创建一次，之后启动只读不写、绝不覆写；也可手动新建）：
+
+- 开发环境路径：`<工程根>/HotUpdate/HotUpdate.ini`
+- Windows 打包后路径：`<包根>/GameUpdate/HotUpdate/HotUpdate.ini`（不在 `Config/` 下，不会被打进 pak）
+- 若安装目录无写权限，自动回退到 `FPaths::ProjectSavedDir()/HotUpdate/HotUpdate.ini`
+- 修改后重启游戏生效；删除该文件可在下次启动按内置默认值重新生成
 
 ```ini
-[/Script/HotUpdate.HotUpdateSettings]
+[Server]
 ; ManifestUrl 指向 latest.json（版本发现入口），不是 manifest.json 本身
 ManifestUrl="http://your-server.com/hotpatch/latest.json"
 ResourceBaseUrl="http://your-server.com/hotpatch/"
-bAllowHttpConnection=True
 ```
 
 同时在 `Config/DefaultEngine.ini` 中配置自定义 AssetManager（分包必需）：
@@ -340,7 +344,7 @@ EHotUpdateChunkState State = HotUpdateManager->GetChunkState(ChunkId);
 | `UHotUpdateIncrementalCalculator` | 增量差异计算（容器级别） |
 | `UHotUpdateVersionStorage` | 本地版本与 manifest 持久化 |
 | `UHotUpdateAssetManager` | 自定义 AssetManager，通过 ChunkMapping 配置文件实现 Chunk 分配 |
-| `UHotUpdateSettings` | 开发者配置（服务器地址、并发数、路径等） |
+| `UHotUpdateSettings` | 运行时配置（读取独立散文件 `HotUpdate/HotUpdate.ini`，缺失时自动创建一次、绝不覆写） |
 | `UHotUpdateFileUtils` | 文件工具类，Hash 计算、路径处理等 |
 
 ### 下载模块架构
@@ -451,7 +455,7 @@ GameUpdate/
 │       │   ├── Public/              # 头文件
 │       │   │   ├── Core/            # 核心类
 │       │   │   │   ├── HotUpdateManager.h           # 核心调度器
-│       │   │   │   ├── HotUpdateSettings.h          # 开发者配置
+│       │   │   │   ├── HotUpdateSettings.h          # 运行时 ini 配置加载（HotUpdate.ini）
 │       │   │   │   ├── HotUpdateTypes.h             # 核心类型定义
 │       │   │   │   ├── HotUpdatePakTypes.h           # Pak 相关类型
 │       │   │   │   └── HotUpdateVersionStorage.h     # 版本持久化
@@ -483,35 +487,41 @@ GameUpdate/
 
 ## 配置参考
 
-### DefaultGame.ini
+### HotUpdate/HotUpdate.ini
+
+运行时唯一配置文件，由 `UHotUpdateSettings::Get()` 首次访问时读取。文件已存在时只读不写（用独立 `FConfigFile` 解析，不经 `GConfig` 缓存、不调 `SaveConfig`/`Flush`）；缺失时按内置默认值创建一次。URL 非法或数值越界时会回退默认值或做范围收敛，并输出 Warning 日志，不会改动 ini 文件内容。
 
 ```ini
-[/Script/HotUpdate.HotUpdateSettings]
-; 服务器配置
+[Server]
 ManifestUrl="http://your-server.com/hotpatch/latest.json"  ; 版本发现入口（latest.json）
-ResourceBaseUrl="http://your-server.com/hotpatch/"          ; 资源下载基础 URL，支持 {version} 占位符
-bAllowHttpConnection=True                                    ; 允许 HTTP 连接（生产环境建议使用 HTTPS）
-bAutoDownload=True                                           ; 检测到更新后自动下载
+ResourceBaseUrl="http://your-server.com/hotpatch/"          ; 资源下载基础 URL
+RequestTimeout=30.0                                        ; 请求超时秒数（>=1）
 
-; 下载配置（可在 ini 中覆盖默认值）
-; MaxConcurrentDownloads=3
-; MaxRetryCount=3
-; RetryInterval=2.0
-; bEnableResume=True
-; DownloadTimeout=300.0
+[Download]
+MaxConcurrentDownloads=3                                   ; 1~10
+MaxRetryCount=3                                            ; 0~10
+RetryInterval=2.0                                          ; 1~60
+bEnableResume=True
+DownloadTimeout=300.0                                      ; >=10
 
-; 存储配置
-; LocalPakDirectory="Saved/HotUpdate"
-; MaxLocalVersionCount=3
-; bAutoCleanupOldVersions=True
+[Storage]
+LocalPakDirectory="Saved/HotUpdate"
+bAutoCleanupOldVersions=True
 
-; 行为配置
-; bAutoCheckOnStartup=True
+[Behavior]
+bAutoCheckOnStartup=True
+bAutoDownload=True                                         ; 检测到更新后自动下载
 
-; 最小包配置
-; bEnableMinimalPackage=False
-; +WhitelistDirectories=/Game/UI
+[Launcher]
+TargetGameMap="/Game/TopDown/Lvl_TopDown"                   ; 热更完成后进入的正式地图
+bAutoEnterTargetMap=True
+```
 
+### DefaultGame.ini
+
+分包仍需在打包配置中启用 Chunk：
+
+```ini
 [/Script/UnrealEd.ProjectPackagingSettings]
 bGenerateChunks=True                                        ; 启用分包（最小包模式必需）
 ```

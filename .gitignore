@@ -17,6 +17,9 @@ CLAUDE.md
 **/DerivedDataCache/
 **/Saved/
 
+# HotUpdate runtime config (auto-created on first run)
+/HotUpdate/
+
 # UE Content - Developer folders
 Content/Developers/
 
