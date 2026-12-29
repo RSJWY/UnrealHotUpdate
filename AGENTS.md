@@ -11,6 +11,10 @@ In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the re
 If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
 <!-- CODEGRAPH_END -->
 
+## HotUpdatePlugin 子仓库
+
+在 `Plugins/HotUpdatePlugin/` 下工作时，遵循该子仓库的 [AGENTS.md](Plugins/HotUpdatePlugin/AGENTS.md)。插件使用说明和发布流程维护在子仓库的 [Wiki](Plugins/HotUpdatePlugin/Wiki/README.md)。
+
 ## Unreal Editor Live Coding
 
 需要在正在运行的 `GameUpdate` 编辑器中应用 C++ 改动、执行 Live Coding 或复测修复时，先读 [unreal-editor-live-coding](.agents/skills/unreal-editor-live-coding/SKILL.md)。用技能里的 Unreal Editor MCP 流程编译，再按任务需要在 PIE 验证。
