@@ -53,7 +53,7 @@ Unreal Engine 5.9 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 编辑运行时配置文件 `HotUpdate/HotUpdate.ini`（首次运行若不存在会自动创建一次，之后启动只读不写、绝不覆写；也可手动新建）：
 
 - 开发环境路径：`<工程根>/HotUpdate/HotUpdate.ini`
-- Windows 打包后路径：`<包根>/GameUpdate/HotUpdate/HotUpdate.ini`（不在 `Config/` 下，不会被打进 pak）
+- Windows 打包后路径：`<包根>/GameUpdate/HotUpdate/HotUpdate.ini`。通过热更新工具打首包时，构建器会将项目配置写到这里；项目配置缺失时会生成默认配置。
 - 若安装目录无写权限，自动回退到 `FPaths::ProjectSavedDir()/HotUpdate/HotUpdate.ini`
 - 修改后重启游戏生效；删除该文件可在下次启动按内置默认值重新生成
 
@@ -61,7 +61,6 @@ Unreal Engine 5.9 热更新（OTA 补丁）插件，支持 Pak/IoStore 打包、
 [Server]
 ; ManifestUrl 指向 latest.json（版本发现入口），不是 manifest.json 本身（仅联机模式使用）
 ManifestUrl="http://your-server.com/hotpatch/latest.json"
-ResourceBaseUrl="http://your-server.com/hotpatch/"
 
 [Storage]
 LocalPakDirectory="Saved/HotUpdate"
@@ -416,8 +415,8 @@ UHotUpdateDownloaderBase* UHotUpdateDownloaderBase::CreateDownloader(UObject* Ou
 
 1. 请求 `ManifestUrl`（配置为 `latest.json` 的固定 URL）
 2. 解析 `latest.json`，通过 `FPlatformProperties::PlatformName()` 获取当前平台，在 `platforms` 字段中查找对应平台的 `manifestUrl`
-3. 请求平台对应的 manifestUrl 获取实际 `manifest.json`
-4. 若响应无 `platforms` 字段，则将响应本身作为 manifest 解析（向后兼容）
+3. 从 `latest.json` 所在目录解析相对 `manifestUrl`，再请求实际 `manifest.json`。相对地址可带一个开头的 `/`，也可以直接填完整 URL。
+4. 从 `manifest.json` 所在目录下载同版本的补丁文件。已有部署如使用 `ResourceBaseUrl`，可继续保留该项以使用旧下载布局。
 
 这种设计将"最新版本是什么"的查询与 manifest 本身解耦，同时支持多平台差异化部署。
 
@@ -529,7 +528,6 @@ GameUpdate/
 ```ini
 [Server]
 ManifestUrl="http://your-server.com/hotpatch/latest.json"  ; 版本发现入口（latest.json）
-ResourceBaseUrl="http://your-server.com/hotpatch/"          ; 资源下载基础 URL
 RequestTimeout=30.0                                        ; 请求超时秒数（>=1）
 
 [Download]
