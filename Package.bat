@@ -16,6 +16,7 @@ setlocal enabledelayedexpansion
 :: Configuration paths
 set "UE_ROOT=D:\Unreal\UE_5.9"
 set "UE_EDITOR=%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+set "UE_BUILD=%UE_ROOT%\Engine\Build\BatchFiles\Build.bat"
 set "UAT=%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat"
 set "PROJECT=%~dp0GameUpdate.uproject"
 
@@ -27,6 +28,7 @@ set "MODE=%~1"
 set "VERSION=%~2"
 set "BASE_VERSION=%~3"
 set "PLATFORM=%~4"
+if /i "%MODE%"=="base" set "PLATFORM=%~3"
 
 :: Default platform is Windows
 if "%PLATFORM%"=="" set "PLATFORM=Windows"
@@ -79,22 +81,27 @@ echo Version:  %VERSION%
 echo Platform: %PLATFORM%
 echo.
 
-:: Step 1: Compile project
-echo [1/2] Compiling project...
-echo ------------------------------------------------------------
-call "%UAT%" BuildCookRun -project="%PROJECT%" -targetplatform=Win64 -clientconfig=Development -build -noP4
-if errorlevel 1 (
-    echo.
-    echo [ERROR] Compilation failed
-    exit /b 1
-)
-echo [OK] Compilation completed
-echo.
+set "BASE_BUILD_ARGS="
+if /i "%PLATFORM%"=="Windows" (
+    if not exist "%UE_BUILD%" (
+        echo [ERROR] Build.bat not found
+        echo Path: %UE_BUILD%
+        exit /b 1
+    )
 
-:: Step 2: Package
-echo [2/2] Building base package...
+    rem Compile the packaged Game target separately from the editor dependency used for cooking.
+    echo Building GameUpdate Win64 Development...
+    call "%UE_BUILD%" GameUpdate Win64 Development -Project="%PROJECT%" -WaitMutex
+    if errorlevel 1 (
+        echo [ERROR] GameUpdate Win64 Development build failed
+        exit /b 1
+    )
+    set "BASE_BUILD_ARGS=-skipbuild"
+)
+
+echo Packaging the base version...
 echo ------------------------------------------------------------
-"%UE_EDITOR%" "%PROJECT%" -run=HotUpdate -mode=base -version=%VERSION% -platform=%PLATFORM% -skipbuild
+"%UE_EDITOR%" "%PROJECT%" -run=HotUpdate -mode=base -version=%VERSION% -platform=%PLATFORM% %BASE_BUILD_ARGS%
 if errorlevel 1 (
     echo.
     echo [ERROR] Base package build failed
@@ -107,7 +114,7 @@ echo   Base Package Build Successful!
 echo ============================================================
 echo Version:  %VERSION%
 echo Platform: %PLATFORM%
-echo Output:   Saved\HotUpdateVersions\%VERSION%\%PLATFORM%\
+echo Output:   %~dp0Saved\BaseVersionBuilds\%VERSION%\
 echo.
 goto :end
 
@@ -179,9 +186,10 @@ echo   Package.bat patch 1.0.1 1.0.0
 echo   Package.bat patch 1.0.1 1.0.0 Android
 echo.
 echo Notes:
-echo   - Base package compiles project first, then packages
+echo   - Windows base packages compile the GameUpdate Win64 target before staging
 echo   - Patch package uses incremental Cook, only processes changed assets
-echo   - Output directory: Saved\HotUpdateVersions\^<version^>\^<platform^>\
+echo   - Base output: Saved\BaseVersionBuilds\^<version^>\
+echo   - Patch output: Saved\HotUpdateVersions\^<version^>\^<platform^>\
 echo.
 goto :end
 
