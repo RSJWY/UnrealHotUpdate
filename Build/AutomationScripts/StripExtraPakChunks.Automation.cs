@@ -159,7 +159,7 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
     {
         // 命名格式：pakchunk{ChunkId}-{Platform}.pak
         string platformSuffix = SC.FinalCookPlatform;
-        string pakName = string.Format("pakchunk{0}-{1}.pak", chunkId, platformSuffix);
+        string pakName = string.Format("pakchunk{0}-{1}_NonAssets.pak", chunkId, platformSuffix);
         string pakPath = Path.Combine(StageDir, pakName);
 
         // 写 response file
@@ -216,7 +216,7 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
             File.Move(pakPath, destPath);
             movedCount++;
 
-            foreach (string ext in new[] { ".bin", ".ucas", ".utoc" })
+            foreach (string ext in new[] { ".bin", ".sig", ".ucas", ".utoc" })
             {
                 string sidecarPath = Path.ChangeExtension(pakPath, ext);
                 if (File.Exists(sidecarPath))
@@ -224,6 +224,16 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
                     string sidecarDestPath = Path.Combine(HotUpdateOutputDir, Path.GetFileName(sidecarPath));
                     if (File.Exists(sidecarDestPath)) File.Delete(sidecarDestPath);
                     File.Move(sidecarPath, sidecarDestPath);
+                }
+            }
+
+            string partitionPrefix = Path.GetFileNameWithoutExtension(pakPath) + "_s";
+            foreach (string partitionPath in Directory.GetFiles(Path.GetDirectoryName(pakPath)!, partitionPrefix + "*.ucas"))
+            {
+                string partitionName = Path.GetFileNameWithoutExtension(partitionPath);
+                if (int.TryParse(partitionName[partitionPrefix.Length..], out _))
+                {
+                    File.Move(partitionPath, Path.Combine(HotUpdateOutputDir, Path.GetFileName(partitionPath)), overwrite: true);
                 }
             }
 
