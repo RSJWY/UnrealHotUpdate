@@ -114,7 +114,7 @@ echo   Base Package Build Successful!
 echo ============================================================
 echo Version:  %VERSION%
 echo Platform: %PLATFORM%
-echo Output:   %~dp0Saved\BaseVersionBuilds\%VERSION%\
+echo Output:   %~dp0Saved\HotUpdateBuild\Base\%VERSION%\
 echo.
 goto :end
 
@@ -131,11 +131,13 @@ echo Base Version:  %BASE_VERSION%
 echo Platform:      %PLATFORM%
 echo.
 
-:: Check if base version exists
-if not exist "Saved\HotUpdateVersions\%BASE_VERSION%" (
-    echo [ERROR] Base version %BASE_VERSION% not found
-    echo Run first: Package.bat base %BASE_VERSION% %PLATFORM%
-    exit /b 1
+:: Check if base version exists (fallback to legacy HotUpdateVersions before migration)
+if not exist "Saved\HotUpdateBuild\Versions\%BASE_VERSION%\%PLATFORM%\filemanifest.json" (
+    if not exist "Saved\HotUpdateVersions\%BASE_VERSION%\%PLATFORM%\filemanifest.json" (
+        echo [ERROR] Base version %BASE_VERSION% manifest not found
+        echo Run first: Package.bat base %BASE_VERSION% %PLATFORM%
+        exit /b 1
+    )
 )
 
 :: Build patch package
@@ -155,7 +157,7 @@ echo ============================================================
 echo Patch Version: %VERSION%
 echo Base Version:  %BASE_VERSION%
 echo Platform:      %PLATFORM%
-echo Output:        Saved\HotUpdateVersions\%VERSION%\%PLATFORM%\
+echo Output:        Saved\HotUpdateBuild\Versions\%VERSION%\%PLATFORM%\
 echo.
 goto :end
 
@@ -188,8 +190,8 @@ echo.
 echo Notes:
 echo   - Windows base packages compile the GameUpdate Win64 target before staging
 echo   - Patch package uses incremental Cook, only processes changed assets
-echo   - Base output: Saved\BaseVersionBuilds\^<version^>\
-echo   - Patch output: Saved\HotUpdateVersions\^<version^>\^<platform^>\
+echo   - Base output: Saved\HotUpdateBuild\Base\^<version^>\
+echo   - Patch output: Saved\HotUpdateBuild\Versions\^<version^>\^<platform^>\
 echo.
 goto :end
 

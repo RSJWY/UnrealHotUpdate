@@ -88,7 +88,7 @@ UpdateMode=Online
            ├── manifest.json
            └── Paks/Patch_0.2_P.pak
    ```
-2. **单个清单目录**：直接包含 `manifest.json` 和 `Paks/` 的目录（如 `Saved/HotUpdateVersions/0.2/Windows/`）。
+2. **单个清单目录**：直接包含 `manifest.json` 和 `Paks/` 的目录（如 `Saved/HotUpdateBuild/Versions/0.2/Windows/`）。
 3. **多版本目录根目录**：没有 `latest.json` 时递归搜索 `manifest.json`，优先匹配当前平台目录并取版本号最高的一份。
 
 其他说明：
@@ -172,8 +172,8 @@ UnrealEditor-Cmd GameUpdate -run=HotUpdate -mode=patch -version=1.0.1 -baseversi
 | `-version=` | both | 版本号（如 `1.0.0`） |
 | `-baseversion=` | patch | 基础版本号（patch 模式必需） |
 | `-platform=` | both | 目标平台：`Windows`、`Android`、`IOS`、`Linux` |
-| `-output=` | both | 输出目录路径（可选，有默认值） |
-| `-manifest=` | patch | 基础版本 manifest.json 路径（可选，自动搜索 `HotUpdateVersions/<ver>/` 和 `BaseVersionBuilds/<ver>/`） |
+| `-output=` | both | 输出目录路径（可选，默认 base 为 `Saved/HotUpdateBuild/Base`，patch 为 `Saved/HotUpdateBuild/Versions`） |
+| `-manifest=` | patch | 基础版本清单路径（可选，默认 filemanifest.json，依次搜索 `Saved/HotUpdateBuild/Versions/<ver>/`、旧 `Saved/HotUpdateVersions/<ver>/`、`Saved/HotUpdateBuild/Base/<ver>/` 和旧 `Saved/BaseVersionBuilds/<ver>/`） |
 | `-shipping` | base | 发布版本构建（默认 Development） |
 | `-skipbuild` | both | 跳过编译步骤 |
 | `-minimal` | base | 启用最小包模式 |
@@ -234,10 +234,9 @@ python upload_hotpatch.py
 脚本工作流程：
 
 1. 通过 SSH/SFTP 连接服务器
-2. 上传 `Saved/HotUpdateVersions/<version>/<platform>/` 目录
-3. 上传 `Saved/HotUpdatePatches/<version>/<platform>/` 目录
-4. 在服务器生成 `latest.json`（指向最新版本的 manifest.json）
-5. 设置文件权限并验证 HTTP 可访问
+2. 上传补丁产物 `Saved/HotUpdateBuild/Versions/<version>/<platform>/` 中的 `manifest.json` 与 `Paks/`（自定义包产物在 `Saved/HotUpdateBuild/CustomPackages/` 下）
+3. 在服务器生成 `latest.json`（指向最新版本的 manifest.json）
+4. 设置文件权限并验证 HTTP 可访问
 
 `latest.json` 格式示例（按平台组织）：
 
