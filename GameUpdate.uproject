@@ -29,6 +29,11 @@
 		{
 			"Name": "GameplayBehaviors",
 			"Enabled": true
+		},
+		{
+			"Name": "AdvancedLoggingSystem",
+			"Enabled": true,
+			"MarketplaceURL": "https://fab.com/s/64efe02d3f99"
 		}
 	]
 }

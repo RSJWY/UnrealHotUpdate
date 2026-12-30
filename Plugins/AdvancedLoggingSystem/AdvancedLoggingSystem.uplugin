@@ -1,0 +1,41 @@
+{
+	"FileVersion": 3,
+	"Version": 170,
+	"VersionName": "1.7",
+	"FriendlyName": "Advanced Logging System",
+	"Description": "Enhanced PrintString Node, C++ Debug Macros, Property Inspector, Logs Viewer, Blackboard Logging & Batch Print Manager",
+	"Category": "Debugging",
+	"CreatedBy": "RTerofer",
+	"CreatedByURL": "https://dev.epicgames.com/community/profile/MM961/RTerofer",
+	"DocsURL": "https://rterofer.gitbook.io/advanced-logging-system-plugin-documentation",
+	"FabURL": "com.epicgames.launcher://ue/Fab/product/918b32d7-5c29-49d4-925f-85e53155a175",
+	"SupportURL": "https://github.com/RTerofer/AdvancedLoggingSystem",
+	"MarketplaceURL": "https://fab.com/s/64efe02d3f99",
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"CanContainContent": true,
+	"Modules": [
+		{
+			"Name": "ALS",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64",
+				"Mac",
+				"Linux",
+				"Android",
+				"IOS"
+			]
+		},
+		{
+			"Name": "ALS_Editor",
+			"Type": "UncookedOnly",
+			"LoadingPhase": "PostEngineInit",
+			"PlatformAllowList": [
+				"Win64",
+				"Mac",
+				"Linux"
+			]
+		}
+	]
+}
