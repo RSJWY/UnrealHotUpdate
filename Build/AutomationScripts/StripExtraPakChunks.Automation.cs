@@ -1,6 +1,10 @@
 // Copyright czm. All Rights Reserved.
 
 using AutomationTool;
+using EpicGames.Core;
+using UnrealBuildTool;
+using System.Text.Json.Nodes;
+using JsonObject = System.Text.Json.Nodes.JsonObject;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,16 +40,23 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
     /// </summary>
     private void OnModifyDeploymentContext(ProjectParams Params, DeploymentContext SC)
     {
-        bool bMinimalPackage = Environment.GetCommandLineArgs()
-            .Any(arg => arg.Equals("-MinimalPackage", StringComparison.OrdinalIgnoreCase));
+        bool bBaseBuild = HasFlag("-HotUpdateBasePackage");
+        if (bBaseBuild)
+        {
+            string identity = Path.Combine(SC.ProjectRoot.FullName, "Intermediate", "HotUpdateBasePackage.json");
+            if (!File.Exists(identity)) throw new AutomationException("Missing base-package identity: " + identity);
+            SC.StageFile(StagedFileType.NonUFS, new FileReference(identity),
+                new StagedFileReference(SC.ShortProjectName + "/HotUpdate/BasePackage.json"));
+        }
+        bool bMinimalPackage = HasFlag("-MinimalPackage");
         if (!bMinimalPackage) return;
+        _pendingNonAssetFiles.Clear();
 
         // 从 MinimalPackageConfig.json 读取 C++ 预计算的非资产文件映射
         string configPath = Path.Combine(SC.ProjectRoot.FullName, "Intermediate", "MinimalPackageConfig.json");
         if (!File.Exists(configPath))
         {
-            Logger.LogWarning("ModifyDeploymentContext: MinimalPackageConfig.json not found at {Path}, skipping.", configPath);
-            return;
+            throw new AutomationException("Missing minimal-package configuration: " + configPath);
         }
 
         // ChunkId -> (SourcePath -> PakInternalPath)
@@ -76,8 +87,7 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "ModifyDeploymentContext: Failed to parse MinimalPackageConfig.json");
-            return;
+            throw new AutomationException(ex, "Invalid minimal-package configuration");
         }
 
         if (chunkFileMapping.Count == 0)
@@ -128,29 +138,53 @@ public class StripExtraPakChunksHandler : CustomStagingHandler
     /// </summary>
     public override void PostStagingFileCopy(ProjectParams Params, DeploymentContext SC)
     {
-        bool bMinimalPackage = Environment.GetCommandLineArgs()
-            .Any(arg => arg.Equals("-MinimalPackage", StringComparison.OrdinalIgnoreCase));
-        if (!bMinimalPackage) return;
-
-        string HotUpdateOutputDir = GetCommandLineArg("-HotUpdateOutputDir=");
-        if (string.IsNullOrEmpty(HotUpdateOutputDir))
+        bool bMinimalPackage = HasFlag("-MinimalPackage");
+        string output = GetCommandLineArg("-HotUpdateOutputDir=");
+        if (bMinimalPackage)
         {
-            Logger.LogWarning("PostStagingFileCopy: -HotUpdateOutputDir not specified, skipping.");
-            return;
+            if (string.IsNullOrEmpty(output)) throw new AutomationException("Missing -HotUpdateOutputDir");
+            foreach (var chunkPair in _pendingNonAssetFiles)
+                CreateNonAssetPak(Params, SC, SC.StageDirectory.FullName, chunkPair.Key, chunkPair.Value);
+            MoveExtraPakChunks(SC.StageDirectory.FullName, output);
         }
-
-        string StageDir = SC.StageDirectory.FullName;
-
-        // 1. 按 ChunkId 创建非资产 pak（放到 staging 目录，由 MoveExtraPakChunks 统一移动）
-        foreach (var chunkPair in _pendingNonAssetFiles)
+        if (HasFlag("-HotUpdateBasePackage"))
         {
-            CreateNonAssetPak(Params, SC, StageDir, chunkPair.Key, chunkPair.Value);
+            // The descriptor is outside all containers; hashing the release cannot change it.
+            string input = Path.Combine(SC.ProjectRoot.FullName, "Intermediate", "HotUpdateBasePackage.json");
+            JsonObject identity = JsonNode.Parse(File.ReadAllText(input))!.AsObject();
+            var required = new JsonArray();
+            var requiredFiles = new JsonObject();
+            if (bMinimalPackage)
+            {
+                foreach (string pak in Directory.GetFiles(output, "*.pak", SearchOption.AllDirectories).OrderBy(x => x))
+                {
+                    string name = Path.GetFileNameWithoutExtension(pak);
+                    required.Add(name);
+                    var files = new JsonArray();
+                    var paths = new List<string> { pak };
+                    foreach (string extension in new[] { ".utoc", ".ucas", ".sig", ".bin" })
+                    {
+                        string sidecar = Path.ChangeExtension(pak, extension);
+                        if (File.Exists(sidecar)) paths.Add(sidecar);
+                    }
+                    foreach (string partition in Directory.GetFiles(Path.GetDirectoryName(pak)!, name + "_s*.ucas"))
+                        if (Regex.IsMatch(Path.GetFileName(partition), "^" + Regex.Escape(name) + @"_s\d+\.ucas$")) paths.Add(partition);
+                    foreach (string file in paths) files.Add("Paks/" + Path.GetFileName(file));
+                    requiredFiles[name] = files;
+                }
+                if (required.Count == 0) throw new AutomationException("Minimal package stripped no containers; refusing an unprovable package.");
+            }
+            identity["requiredContainers"] = required;
+            identity["requiredContainerFiles"] = requiredFiles;
+            string staged = Path.Combine(SC.StageDirectory.FullName, SC.ShortProjectName, "HotUpdate", "BasePackage.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(staged)!);
+            File.WriteAllText(staged, identity.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            Logger.LogInformation("Staged base identity {Path}, required containers {Count}", staged, required.Count);
         }
-
-        // 2. 移动 pakchunk1+ 到热更目录
-        if (!Directory.Exists(StageDir)) return;
-        MoveExtraPakChunks(StageDir, HotUpdateOutputDir);
     }
+
+    private static bool HasFlag(string flag) => Environment.GetCommandLineArgs()
+        .Any(arg => arg.Equals(flag, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// 用 UnrealPak 单独创建非资产 pak，命名格式与其他 pak 一致

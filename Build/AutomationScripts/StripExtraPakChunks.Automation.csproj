@@ -18,6 +18,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="$(EngineDir)\Source\Programs\UnrealBuildTool\UnrealBuildTool.csproj" PrivateAssets="All">
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="$(EngineDir)\Source\Programs\Shared\EpicGames.Build\EpicGames.Build.csproj" PrivateAssets="All">
+      <Private>false</Private>
+    </ProjectReference>
     <ProjectReference Include="$(EngineDir)\Source\Programs\AutomationTool\AutomationUtils\AutomationUtils.Automation.csproj" PrivateAssets="All">
       <Private>false</Private>
     </ProjectReference>
