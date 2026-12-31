@@ -12,6 +12,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true
+		},
+		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
 			"TargetAllowList": [
@@ -34,6 +38,10 @@
 			"Name": "AdvancedLoggingSystem",
 			"Enabled": true,
 			"MarketplaceURL": "https://fab.com/s/64efe02d3f99"
+		},
+		{
+			"Name": "UE_MCP_Bridge",
+			"Enabled": true
 		}
 	]
 }

@@ -1,0 +1,20 @@
+{
+  "extensions": {
+    ".h": "cpp"
+  },
+  "exclude": [
+    "**/Intermediate/**",
+    "**/Binaries/**",
+    "**/DerivedDataCache/**",
+    "**/Saved/**",
+    "Content/",
+    "Plugins/*/Content/",
+    ".vs/",
+    "Build/Windows/",
+    "Build/Win64/",
+    "Build/Android/",
+    "Build/Android_ETC2/",
+    "Build/Android_ASTC/",
+    "Build/HotUpdateVersions/"
+  ]
+}

@@ -18,3 +18,10 @@ If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is 
 ## Unreal Editor Live Coding
 
 需要在正在运行的 `GameUpdate` 编辑器中应用 C++ 改动、执行 Live Coding 或复测修复时，先读 [unreal-editor-live-coding](.agents/skills/unreal-editor-live-coding/SKILL.md)。用技能里的 Unreal Editor MCP 流程编译，再按任务需要在 PIE 验证。
+
+## Unreal Editor MCP
+
+**一次任务里尽量固定用一个改场景/资产，避免在两边重复或交叉操作导致状态不一致。**
+- ue-mcp 对 agent 更友好：错误处理、编译验证、参数归一化、批量/流程封装都做得更好，踩坑少；而且它能通过 epic 分类反向调用官方工具集，功能上接近 unrealmcp 的超集。
+- unrealmcp 的优势是“官方、原生、更新快、工具描述写得非常细”，遇到 ue-mcp 没封装或封装不好用的领域（比如 IK Retarget、MVVM、CommonUI 调试、性能分析），直接走 unrealmcp 更顺。
+
