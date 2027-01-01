@@ -111,17 +111,61 @@ if ($LASTEXITCODE -ne 0) { throw 'Commandlet 不可用' }
 | `/Game/Test/Icon` | 无 | i1 | i1 | 置于明确收集范围，检验新增软引用 |
 | `/Game/Test/tuning.json` | t1 | t1 | t2 | 通过 UFS 收集，不参加 Cook |
 
-- [ ] **00-C01** 从同一份 1.0.0 分出独立负例。分别只删一个文件、重命名、制造同名不同大小写、排除必需依赖、让两个节点相互引用、让源文件读取失败。不要把负例带入标准版本链。
-- [ ] **00-C02** 准备完整包与最小包两组，各覆盖 Pak 和 IoStore。最小包中至少有一个下载容器。另准备仅有旧式 `filemanifest.json`、额外分区、签名文件和旧版注册表的脱敏样本。
-- [ ] **00-C03** 四种配置分别留出独立工作区。00 至少选择一组可运行配置构建完整版本链，另外三组记录是否已有旧版证据及未测原因。四组正式验收在 09-B。以下命令在已编译好测试目标并确认可跳过编译时使用。先构建 1.0.0，再应用表中 1.0.1 变更并保存，最后执行补丁命令。IoStore 补丁增加 `-iostore`，首包模式由项目打包设置决定。最小包配置见 [06](06-chunks.md)。
-- [ ] **00-C04** 以 1.0.1 的文件清单为直接基准，仅改变 UFS 内容，生成 1.0.2。记录调用命令、旧实现是否仍触发 Cook、两种清单中的版本值、继承容器和样本键数量。此时只记录实际偏差，不提前套用修正后的预期。
+- [x] **00-C01** 从同一份 1.0.0 分出独立负例。分别只删一个文件、重命名、制造同名不同大小写、排除必需依赖、让两个节点相互引用、让源文件读取失败。不要把负例带入标准版本链。
+- [x] **00-C02** 准备完整包与最小包两组，各覆盖 Pak 和 IoStore。最小包中至少有一个下载容器。另准备仅有旧式 `filemanifest.json`、额外分区、签名文件和旧版注册表的脱敏样本。
+- [x] **00-C03** 四种配置分别留出独立工作区。00 至少选择一组可运行配置构建完整版本链，另外三组记录是否已有旧版证据及未测原因。四组正式验收在 09-B。以下命令在已编译好测试目标并确认可跳过编译时使用。先构建 1.0.0，再应用表中 1.0.1 变更并保存，最后执行补丁命令。IoStore 补丁增加 `-iostore`，首包模式由项目打包设置决定。最小包配置见 [06](06-chunks.md)。
+- [x] **00-C04** 以 1.0.1 的文件清单为直接基准，仅改变 UFS 内容，生成 1.0.2。记录调用命令、旧实现是否仍触发 Cook、两种清单中的版本值、继承容器和样本键数量。此时只记录实际偏差，不提前套用修正后的预期。
+
+### 2027-01-01 · 147d770 / eef88dd · 样本与负例
+
+初始隔离根 `../HU00C-20270101/`，以下 **E 盘证据**相对根下 `Saved/HotUpdateBuild/Verification/00C-2008/`。`Seed` 和 `W1`–`W4` 各自复制并核对 00-B 的 1385 个输入，Saved、Intermediate 独立。仅打包副本设置版本 `1.0.0`，追加测试地图 `/Game/Test/Map`、AlwaysCook `/Game/Test`、UFS `Test`，保留插件启动地图。见 `environment.json`、`inputs.json` 和各组 `DefaultGame.ini`。
+
+`Seed/base_01` 创建 World、StaticMeshActor 蓝图、材质实例和 JSON。`Seed/auditbase_01` 在新进程重扫磁盘，排除仅编辑器引用，确认 Map → Hero → Body 两条硬引用，无 Icon。`Snapshots/1.0.0/` 保存四个只读源文件、`sha256.json` 和 `dependencies.json`。`W1/BuildEditor` 退出 0；`W1/Build` 复制 D3D12Core、DirectML 时拒绝访问，退出 6；同一目标加 `-NoUBA` 完成两次复制和写入 `GameUpdate.target`，退出 0，两份 DLL 的 SHA-256 与引擎原件一致，见 `W1/Build-local02/`。
+
+> 验证 | 00-C01 | Seed 独立进程执行 generate.py cycle 01、auditcycle 01，运行 samples.py negative 01、restore-seed | 六组样本均符合输入断言：只删 tuning、同内容改名、双目录映射到仅大小写不同的键、按键排除硬依赖 Body、Hero 软引用 Map 形成环、独占读取时第二次打开报 WinError 32 且释放后哈希不变。Seed 恢复后和 W1–W4 均与原始快照一致；这是样本验证，不是旧 Builder 拦截结果 | Negative/results.json、Seed/Scripts/auditcycle_01/dependencies.json、各组 1.0.0-input.json
+
+### 跨盘对照与实包结果
+
+**同盘失败留样**　E 盘 W1 首包成功。1.0.1 的差异正确，增量 Cook 成功，Hero、Icon、Body 各有 `.uasset` 和 `.uexp`。随后 `GetCookedAssetPath` 将挂载点解析出的相对路径与绝对工程目录比较，报「无法确定路径归属」，Hero 入包失败，CLI 退出 1。未写补丁文件或注册新版本。见 E 盘 `W1/1.0.1-01/path-failure.json`、`editor.log:3018–3028`。此问题留给 05 的 Cook 产物路径处理；未改插件。
+
+**1.0.1 源数据**　E 盘 `Seed/update_01` 导入 32×32 的 Icon 纹理并设置 Hero 的软引用。`Seed/auditupdate_01` 独立重读确认 Hero 仍硬引用 Body、软引用 Icon，地图未重存。两次试验用同一份 `Snapshots/1.0.1/`，依赖与实际文件差异见该目录的 `dependencies.json`、`delta.json`。
+
+**跨盘重放**　引擎仍在 E 盘。新建 `D:/HU00C-20270101/W1` 至 `W4`，以下 **D 盘证据**相对 `D:/HU00C-20270101/Saved/HotUpdateBuild/Verification/00C-cross/`。每组独立编译 Editor、Game，退出码均为 0。W1 首包与 E 盘对照的 250 个键、源大小、哈希全部一致，原补丁在跨盘目录成功。各组 `<版本>-01/` 有 `command.json`、`result.json`、`editor.log` 及当次实际存在的清单和注册表副本。表中数字是旧 Commandlet 的退出码，**勾选表示已完成采样，不表示四组发布验收通过**。
+
+| 副本 | 首包 1.0.0 | 1.0.1 | 1.0.2 |
+| --- | --- | --- | --- |
+| W1 完整 Pak | 0。`-output` 只改游戏归档至 `Saved/Archive00C/`，基线仍在 `Saved/HotUpdateBuild/Versions/` | 0。增量 Cook 包含 Body，实际 Pak 样本仅 Hero、Icon | 0。新 Pak 1522 字节，无 Cook |
+| W2 完整 IoStore | 0。保留 Chunk 0 和 `global.utoc/.ucas` | 0。全量 Cook，同名 Pak、Utoc、Ucas；两个补丁的清单和文件都随 `-output` 到 `Saved/Patch00C/` | 0。仅新增 1522 字节 Pak，清单仍为 `iostore`，无 Cook |
+| W3 最小 Pak / None | UAT 0，CLI 1。移出 Chunk 1 和 999 两个 Pak | 无已注册首包，未跑 | 未跑 |
+| W4 最小 IoStore / Size 256 MB | UAT 0，CLI 1。保留全局容器，移出 Chunk 1 三件套和 999 Pak | 无已注册首包，未跑 | 未跑 |
+
+**最小包失败留样**　W3、W4 都用 `-minimal "-whitelist=/Game/Startup;/Game/UMG;/Game/TopDown/Blueprints"`，分别加 `-chunkstrategy=None`、`-chunkstrategy=Size -chunksize=256`。`BasePackage.json` 声明的两个容器及其 2 / 4 个文件与实物一致，Map、Hero、Body 在 Chunk 1，tuning 在 `pakchunk999-Windows_NonAssets`，均不在 Chunk 0。随后两组都报「容器清单不完整或重复: pakchunk1-Windows」，无双清单、无注册表，**不可发布**。见 W3、W4 的 `minimal-check.json`、`base-members.json`；首个校验错误分别在 `1.0.0-01/editor.log:3572`、`:3732`。源码定位：`CollectContainerFiles` 未设置默认空的 `OriginVersion`，`SaveResourceHashesInGameThread` 在 `BuildManifestJson` 写入来源版本前就调用了要求有效来源版本的 `HotUpdateIntegrity::ValidateManifest`。原样本保留，单独修复与复测见下文。
+
+> 验证 | 00-C02 | 四组实跑首包，按 BasePackage.json 对照磁盘，用 UnrealPak -List、-ListContainer 和 -Test 核实；运行 fixtures.py、extras.py 的夹具检查 | 四种配置均取得真实首包及容器样本，最小包各移出 2 个容器但发布失败。旧 files、assets 两种单清单各 4 键，旧注册表路径可回读。附属文件夹具的三件套副本及合成 _s1.ucas、.sig 共 5 项大小和 SHA-1 匹配；不代表真实分区或签名验证 | D 盘各组 verified.json、Listed-1.0.0/inventory.json、Compatibility/legacy-check.json、compatibility-check.json
+> 验证 | 00-C03 | 从同一冻结源逐版执行 W1、W2 首包及两个补丁；检查双清单、注册表、列包结果和增量归档回放 | 两条链各 0/0/0，文件清单均为 250→251→251 项。1.0.1 样本新增 Icon、修改 Hero、未变 3、删除 0。源包按 4+2+1 个文件回放，三版逐文件 SHA-256 一致。四组共 12 个实际 Pak 用 UnrealPak -Verify 校验 10644 个条目，数量与 -List 逐包一致，失败 0；主工程 1385 个输入未变 | D 盘 W1、W2 的 same-inputs.json、chain.json、verified.json，W2/IoList02-1.0.1-Patch_1.0.1_P/container.csv、replay-check.json、pak-verify.json、postcheck.json
+> 验证 | 00-C04 | W1、W2 各指定 1.0.1/Windows/filemanifest.json 为直接基准，只将 tuning.speed 从 100 改为 125，核对 Cook 日志、缓存大小与修改时间、历史文件 SHA-1 及 UnrealPak 解包字节 | 两组 Cook 启动 0 次，639 / 2803 个缓存文件状态未变。两份清单均为 1.0.2、baseVersion=1.0.0，注册表直接基准 1.0.1。保留 5 个样本键，仅 tuning 修改，继承 1.0.1 容器及所有伴随文件，新增 1.0.2 Pak。解包与源逐字节一致；另有旧工具的挂载点占位文件 | D 盘 W1、W2 的 1.0.2-01/cook-observation.json、manifest.json、filemanifest.json、VersionRegistry.json、UFS-extracted/、verified.json
+
+**复查注意**　`matrix-02.log` 保留了原始失败。首次 IoStore 列表脚本缺少可执行文件参数，未运行该检查；修正后以 `IoList02-*` 新目录读实际容器，W2 从现有首包继续，见 `resume-03.log`、`W2-resume.json`。W1 首次准备 1.0.2 时复制继承只读属性，尚未调用 UE；原副本留在 `W1/preparation-01-readonly/`，改用只复制内容后重新冻结。没有做客户端安装、下载或挂载验收。
+
+### 2027-01-01 · W3/W4 首包来源版本修复（用户单独指定）
+
+主仓库 `147d770`，插件 `eef88dd → 7e7c655`。仅改 `HotUpdateBaseVersionBuilder.cpp`：`SaveResourceHashesInGameThread` 收集本次移出的两类容器后、校验前填入首包版本，`BuildManifestJson` 直接序列化已校验的 `Container.OriginVersion`。未改运行时、补丁继承规则或分包设置。以下是独立复测，不替代旧采样或后续阶段验收。
+
+新副本 `D:/HUMinFix-20270101/W3`、`W4`，证据相对 `D:/HUMinFix-20270101/Saved/HotUpdateBuild/Verification/minimal-01/`。对照 00-C 的 1385 个工程输入，仅上面一个源码文件不同；复用各组原测试 INI、1.0.0 快照和最小包参数。两组 `GameUpdateEditor`（596/596）与 `GameUpdate` 均编译成功，UAT、首包 CLI 均退出 0。每组 `BasePackage.json`、双清单、实物及注册表一致：2 个容器来源均为 `1.0.0`，W3 的 2 个文件、W4 的 4 个文件逐个核对大小和 SHA-1。六个首包相关 Pak 的 `-List` 与 `-Verify` 共 5320 项一致，W4 另用 `-ListContainer` 核对 Chunk 0/1。见各组 `1.0.0-01/{result,validation-01,inventory-01}.json`、`audit02.json`。常规自动化发现、执行、通过各 17，警告和失败均为 0，见 `W3/Auto-01/checked.json`。自动化与 W4 编译重叠时启动曾停在 0%，`W3/Auto-01/editor.log:1260–1261` 显示约 259 秒后 UBT AutoSDK 返回 0，已自行退出；复测宜串行加 `-nosplash`。
+
+**独立偏差：补丁收集范围。** 仅叠加 1.0.1 的 Hero、Icon，分别指定本组 1.0.0 的 `filemanifest.json`，W3 增量 Cook，W4 使用 `-iostore`。两组补丁 CLI 均为 0，容器来源依次为 `1.0.0 / 1.0.0 / 1.0.1`，旧文件未变，新增容器的样本仅 Hero、Icon。但两组核对脚本均因 **额外报告删除 10 项** 退出 1。最小包合并白名单及依赖，补丁 `CollectAssets` 仅按打包设置收集；首包多出的 7 个引擎、2 个 Startup、1 个 TestPlugin 键仍在磁盘，大小和 SHA-1 与首包逐项相同。见各组 `1.0.1-01/chain-check.json` 和 `audit02.json`。保留失败交给 02/03-B02 处理，未继续 1.0.2，未做客户端安装或发布。
+
+### 版本链重放（W1）
+
+在新的跨盘隔离副本中使用同一提交、该组 `DefaultGame.ini` 和 00-A 的引擎变量（本机 `UE_ROOT=E:\Unreal\Editor\UE_5.9`）。先解开 D 盘证据中的 `source-deltas.zip` 到工程外。每次只将对应版本的 `Content/Test/` 覆盖到副本的同名目录，保留未变文件，对照该版 `sha256.json`。先放入 1.0.0，编译 `GameUpdateEditor` 和 `GameUpdate Win64 Development`（Game 加 `-NoUBA`），再执行下列各步。**不要在已留档的副本重复打同一版本。**
 
 ```powershell
-& $Editor $Project -run=HotUpdate -mode=base -version=1.0.0 -platform=Windows -skipbuild -unattended -nop4
+$Saved = Join-Path (Split-Path $Project) 'Saved'
+& $Editor $Project -run=HotUpdate -mode=base -version=1.0.0 -platform=Windows -skipbuild "-output=$Saved/Archive00C" -unattended -nop4
 if ($LASTEXITCODE -ne 0) { throw '基础包失败' }
 ```
 
-停止执行，先在测试副本保存 1.0.1 的 Hero 和 Icon，再单独运行下一段。以下示例针对 W1。
+检查首包及双清单，应用 1.0.1 的 Hero 和 Icon，再单独运行下一段。
 
 ```powershell
 & $Editor $Project -run=HotUpdate -mode=patch -version=1.0.1 -baseversion=1.0.0 -platform=Windows -incrementalcook -skipbuild -unattended -nop4
@@ -131,7 +175,7 @@ if ($LASTEXITCODE -ne 0) { throw '补丁失败' }
 保留 1.0.1 基线，仅改测试副本的 tuning.json 后再运行以下命令。不要把三段连续粘贴执行。
 
 ```powershell
-& $Editor $Project -run=HotUpdate -mode=patch -version=1.0.2 -baseversion=1.0.1 -platform=Windows -incrementalcook -skipbuild -unattended -nop4
+& $Editor $Project -run=HotUpdate -mode=patch -version=1.0.2 -baseversion=1.0.1 "-manifest=$Saved/HotUpdateBuild/Versions/1.0.1/Windows/filemanifest.json" -platform=Windows -incrementalcook -skipbuild -unattended -nop4
 if ($LASTEXITCODE -ne 0) { throw '第二个补丁失败' }
 ```
 
