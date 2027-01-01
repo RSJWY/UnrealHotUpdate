@@ -95,9 +95,29 @@ HotUpdateEditor    Slate、面板状态、旧 UCLASS 入口、反射配置转换
 | `PreCollected* / AssetPaths / NonAssetPaths` | 区分显式选择、已完成收集的空列表和未收集。不能用数组长度判断是否需要再次扫描 |
 | `IoStoreConfig`、自定义包名称、优先级 | 传递可复现的非敏感参数。敏感配置由本机解析，禁止写入报告 |
 
-- [ ] **01-C01** 建立 `E/Private/Adapters/` 中的请求和结果转换。每个旧字段标注「直接映射 / 推导 / UI 专用 / 暂未支持」。不支持的有效选项必须显式诊断，不静默丢弃。
-- [ ] **01-C02** 尚未迁移的工具若仍依赖 Editor 反射类型，由 Core 定义窄接口，Editor 创建适配对象并在启动单次任务时传入。例如 Core 传入普通容器请求，Editor 适配到 `FHotUpdateIoStoreConfig`，调用原生成器后返回文件记录。工具实现独立后再移除中间转换，禁止 Core 直接包含旧 Builder 头。
-- [ ] **01-C03** 对 Windows、Android 纹理配置、Shipping、默认路径、用户路径、空的非资产列表、只选非资产分别做往返测试。用同一份显式配置从面板与 CLI 入口构造等价请求。
+**01-C 字段对照**　以 [Core 数据](../Plugins/HotUpdatePlugin/Source/HotUpdateCore/Public/Build/) 和 [Editor 适配器](../Plugins/HotUpdatePlugin/Source/HotUpdateEditor/Private/Adapters/) 为准。`FromBase / FromPatch / FromCustom` 只接收已经解析的值，`FromPatchPanel` 接收面板值及 `FPatchControls`。`ToBase / ToPatch / ToCustom` 可还原旧配置。`FInvocation::Start` 为单次任务创建上下文及工具，不自行执行打包。未把新路径接到正式 Builder。
+
+| 旧来源 | 处理及新字段 |
+| --- | --- |
+| 三类共有 | **直接映射** `VersionString` 或 `PatchVersion` → `TargetVersion`，`Platform`、`bSkipBuild` 同名。**推导** `OutputDirectory` 或其 `Path` → `OutputRoot`，空值分别取 Base、Versions、CustomPackages；`bUsedDefaultOutput` 记录原值为空。`bSynchronousMode` 只进 Editor 的 `FInvocation`，不进业务请求。 |
+| 首包 `FHotUpdateBaseVersionBuildConfig` | **直接映射** `BuildConfiguration`、`AndroidPackageName`，`AndroidTextureFormat` → `TextureFormat`；`PreCollectedPatchAssetPaths / PreCollectedNonAssetFiles` → `Assets / NonAssets`。**推导** Full、容器模式 ProjectDefault，不读取打包设置。 |
+| 首包 `MinimalPackageConfig` | **直接映射** `bEnableMinimalPackage` → `Minimal.bEnabled`，`WhitelistDirectories[].Path` → 路径列表，`DependencyStrategy` → `Dependency`，`PatchChunkStrategy` → `PatchStrategy`。`PatchChunkConfig.ChunkStrategy` 单独保留为 `AnalysisStrategy`，不覆盖外层策略；`DefaultChunkName / DefaultChunkId` 及 `SizeBasedConfig` 的 `MaxChunkSizeMB / ChunkNamePrefix / ChunkIdStart / bSortBySize` 同名保存。 |
+| 补丁 `FHotUpdatePatchPackageConfig` | **直接映射** `BaseVersion / BaseFileManifestPath.FilePath` → `ParentVersion / BaselineFile`，`bIncludeDependencies` 同名，`AssetPaths / NonAssetPaths` → `Assets / NonAssets`。**推导** 调用方另传纹理与两类列表各自的 `Source`，不能从数组长度推测。`bSkipCook / bIncrementalCook` 合并为 `CookMode`，同时为真时 Editor 另记第二个开关用于还原。 |
+| 补丁面板 `FHotUpdatePackageConfig` | **直接映射** `VersionString / BasedOnVersion / BaseFileManifestPath` 及同名平台、纹理、输出、依赖、压缩级别；**推导** `bEnableCompression` → Oodle 或 None，`OutputFormat` → Pak 或 IoStore；Cook、编译及本机参数的状态由控件值传入。**暂未支持** Both、非默认 `ChunkId / ChunkStrategy / MaxChunkSizeMB` 或启用 `MinimalPackageConfig` 时返回 `UnsupportedOutputFormat` 或 `UnsupportedPatchChunks`。 |
+| 自定义 `FHotUpdateCustomPackageConfig` | **直接映射** `AndroidTextureFormat` → `TextureFormat`，`CustomPakName / PakPriority` 同名，`UAssetFilePaths / NonAssetFilePaths` 作为两份显式选择。**推导** `bIncrementalCook` → Incremental 或 Full，保留空名称供执行侧派生。 |
+| 补丁及自定义 `IoStoreConfig` | **直接映射** `ContainerName / CompressionFormat / CompressionLevel / bEncryptIndex / bEncryptContent`。**推导** `bUseIoStore` → `Container.Mode`；`EncryptionKey` 仅转为本机参数需求标记，值由 Editor 在本次执行提供，不从 Core 还原。 |
+| 三类结果 | **推导** `bSuccess / ErrorMessage` 按状态与首条错误投影；NoChanges 保留旧正常返回，不能用末尾提示掩盖错误。**直接映射** `OutputDirectory`、目标版本。首包 `Platform / ExecutablePath / ResourceHashPath` 分别来自平台、可执行文件及 `FileManifestPath`。补丁与自定义 `PatchUtocPath / ManifestFilePath / PatchSize` 来自主容器（含 Pak）、发布清单及容器总大小；`ChangedAssetCount` 或 `AssetCount` 取对应结果数量。 |
+| 补丁结果及工具 | **直接映射** 补丁 `BaseVersion` 只用 `ParentVersion`，`PatchUcasPath` 取数据容器。`DiffReport` 保留基准、目标及四组条目顺序，条目的路径、两份大小、哈希和描述逐项复制，`ChangeType` 由所在组推导。工具 `UtocPath / UcasPath` 对照预期输出并实测文件大小，核对 `ContainerSize` 与 `FileCount`，生产失败只传脱敏消息。**UI 专用** 旧进度、通知和完成委托留在 Editor，不进入请求或结果。 |
+
+- [x] **01-C01** 建立 `E/Private/Adapters/` 中的请求和结果转换。每个旧字段标注「直接映射 / 推导 / UI 专用 / 暂未支持」。不支持的有效选项必须显式诊断，不静默丢弃。
+- [x] **01-C02** 尚未迁移的工具若仍依赖 Editor 反射类型，由 Core 定义窄接口，Editor 创建适配对象并在启动单次任务时传入。例如 Core 传入普通容器请求，Editor 适配到 `FHotUpdateIoStoreConfig`，调用原生成器后返回文件记录。工具实现独立后再移除中间转换，禁止 Core 直接包含旧 Builder 头。
+- [x] **01-C03** 对 Windows、Android 纹理配置、Shipping、默认路径、用户路径、空的非资产列表、只选非资产分别做往返测试。用同一份显式配置从面板与 CLI 入口构造等价请求。
+
+**2027-01-02 · 01-C**　`6015048 / 8cbeb6b → ef1614a`。只增加 Core 值类型、单次任务上下文、容器工具边界、私有转换器和测试。快照与计划仅为前置声明；没有实现扫描、比较或执行器。下述临时探针已归档，移出副本源码后重编 3/3，1406 个工程输入复核无差异。
+
+> 验证 | 01-C01 | GameUpdateEditor Win64 Development；Automation RunTests HotUpdate.Core+HotUpdate.Editor | 最终候选增量 7/7，自动化发现/执行/通过 22/22/22（其中 Config 9），失败、跳过、警告均 0，退出 0。三类结果、首条阻断错误、直接基准与首包分离、双 Cook 标志、无效枚举、Both 和未支持分包均有断言 | 01C-03/Editor/build.log、Auto/Report/index.json、RestoredEditor/build.log；01C-verified/inputs.json
+> 验证 | 01-C02 | 容器 Options、Files、RejectInvalid 用替身；另跑 HU01.Compat.ContainerReal，经 FInvocation::Start 注入真实旧生成器，再对实物运行 UnrealPak -List、-Verify、-Extract | 替身 3/3、独立真工具 1/1，均退出 0。缺伴随文件、无效输入和失败均被拒绝。本次 IoStore 选项仅 UFS，实出单 Pak 1644 字节；三条工具命令均 0，含旧挂载点占位项，txt_pak.txt 解包 144 字节与源逐字节相同，无 Cook、注册表哈希不变。未实测 UE 资产三件套生成 | 01C-03/Auto；01C-smoke02/Real/Report/index.json、checked.json、-List.log、HU01ContainerSmoke.cpp
+> 验证 | 01-C03 | Config.Base、Patch、Custom、PanelAndCommandlet；真实命令行以 -help 解析显式参数，HU01.Compat.EntryReplay 用解析结果及旧面板、CLI 组装片段重放 | 四项及重放各 1/1，退出 0。Windows、Android 四纹理、Shipping、三种默认根、用户根、未收集/已收集为空/显式选择、仅非资产及混选均通过。Android ASTC 2.2.2→2.2.3、IoStore、增量 Cook、跳过编译时业务请求相等，执行方式不同。未让正式入口改走新代码 | 01C-03/Auto、ParsedCli/editor.log；01C-pair01/assembly.json、HU01EntryReplay.cpp、Replay/Report/index.json
 
 <a id="01-d"></a>
 ## 01-D　迁移边界与验收
