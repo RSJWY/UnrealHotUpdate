@@ -17,11 +17,20 @@
 >
 > **验收**　列出两仓库提交与脏文件、实用引擎路径和版本、测试工程路径。证明 Saved 和 Intermediate 不与原工程共用，记录 UBT 和 -help 结果。
 
-- [ ] **00-A01** 在主仓库和插件中各记录 `git status --short`、`git rev-parse HEAD`。记录 `GameUpdate.uproject` 的引擎关联、实际引擎版本、构建目标、平台、纹理格式、容器模式、打包设置和启动地图。
-- [ ] **00-A02** 为真实打包准备独立工程副本与独立 Saved、Intermediate。仅传 `-output` 仍会接触版本注册表、共享 Cook 路径与暂存配置。不要在正式版本目录重用测试版本号，也不覆盖用户配置。
-- [ ] **00-A03** 证据建议写入测试副本的 `Saved/HotUpdateBuild/Verification/<run-id>/`。记录命令、退出码、日志位置、配置摘要、最终文件列表。将小型无隐私测试数据放入插件测试目录。完整 Pak、缓存、密钥和个人路径不提交。
-- [ ] **00-A04** 核对 [Package.bat](../Package.bat) 实际使用的引擎和参数。需要在已运行的编辑器中应用 C++ 改动或复测时遵循根目录 [AGENTS.md](../AGENTS.md)。修改模块描述、反射结构、Build.cs 后安排关闭编辑器的完整 UBT/UHT 验证。
-- [ ] **00-A05** 对比主工程与测试工程的解析后路径、引擎关联、插件目录和 Build/AutomationScripts。副本不能通过目录链接共享 Saved、Intermediate、安装缓存或版本注册表。未确认隔离时仅记录环境和路径差异。
+- [x] **00-A01** 在主仓库和插件中各记录 `git status --short`、`git rev-parse HEAD`。记录 `GameUpdate.uproject` 的引擎关联、实际引擎版本、构建目标、平台、纹理格式、容器模式、打包设置和启动地图。
+- [x] **00-A02** 为真实打包准备独立工程副本与独立 Saved、Intermediate。仅传 `-output` 仍会接触版本注册表、共享 Cook 路径与暂存配置。不要在正式版本目录重用测试版本号，也不覆盖用户配置。
+- [x] **00-A03** 证据建议写入测试副本的 `Saved/HotUpdateBuild/Verification/<run-id>/`。记录命令、退出码、日志位置、配置摘要、最终文件列表。将小型无隐私测试数据放入插件测试目录。完整 Pak、缓存、密钥和个人路径不提交。
+- [x] **00-A04** 核对本地 `Package.bat` 实际使用的引擎和参数。需要在已运行的编辑器中应用 C++ 改动或复测时遵循根目录 [AGENTS.md](../AGENTS.md)。修改模块描述、反射结构、Build.cs 后安排关闭编辑器的完整 UBT/UHT 验证。
+- [x] **00-A05** 对比主工程与测试工程的解析后路径、引擎关联、插件目录和 Build/AutomationScripts。副本不能通过目录链接共享 Saved、Intermediate、安装缓存或版本注册表。未确认隔离时仅记录环境和路径差异。
+
+**2027-01-01 对照环境**　副本为主工程同级 `../HU00A-20270101/`，以下运行号相对副本的 `Saved/HotUpdateBuild/Verification/`。引擎用 `E:\Unreal\Editor\UE_5.9`；`Package.bat` 写死的 D 盘路径不存在，未执行该脚本。`StripExtraPakChunks.Automation.csproj` 的回退路径也指向 D 盘，本机 `.csproj.props` 指向实际 E 盘引擎；UAT 尚未验证。
+
+> 验证 | 00-A01 | 两仓库 git status --short --untracked-files=all、git rev-parse HEAD，核对 uproject、Build.version、Target.cs 和默认 INI | 12b8168 / 3731b27 均干净，关联 5.9，实用 5.9.0 CL 61469031；Windows Development、Pak、分 Chunk、无 IoStore，游戏启动图 /HotUpdatePlugin/Maps/Start.Start | 00A-1834/environment.json
+> 验证 | 00-A02,00-A05 | 独立复制工程输入和四个插件，逐级检查重解析点，构建前后用 Get-FileHash 核对 SHA-256 | 每侧 12 条路径、1381 个输入；无链接或输入变动，Saved、Intermediate、安装缓存独立，两侧均无版本注册表及打包输出 | 00A-1834/paths.csv、inputs.csv；00A-1848/postcheck.json
+> 验证 | 00-A03 | 按运行号保存命令、返回码、日志和副本文件清单 | 清单生成前共 4005 个文件，保留初次失败和复测记录 | 00A-1834/commands.txt、build.log、help.log；00A-1848/commands.txt、final-files.csv、postcheck.json
+> 验证 | 00-A04 | 核对 Package.bat 两种模式；副本 Build.bat GameUpdateEditor Win64 Development -WaitMutex，默认日志级别运行 HotUpdate 帮助和缺版本号负例 | Windows 首包先编译 Game，补丁用增量 Cook，两者均传 -skipbuild；Editor 首次构建 593/593，修复后增量构建 4/4，均退出 0；默认帮助退出 0、负例退出 1，均正常关闭 | 00A-1834/environment.json、build.log；00A-native-log-01/commands.txt、build.log、help.log、missing-version.log
+
+**退出崩溃与复测**　`00A-1834` 默认 `-help` 打印成功后退出 3。`00A-1848/postcheck.json` 的原始栈显示对象系统关闭后 `ShutdownModule` 通过 ALS 读取 `UALS_Settings`；`"-LogCmds=LogHotUpdate Warning"` 仅用于当次对照。按用户要求将退出日志改为 `UE_LOG` 后，`00A-native-log-01` 不加该参数即可正常退出。副本相对初始输入仅更新 `HotUpdate.cpp`，新旧哈希见该次 `commands.txt`。根目录 `Package.bat` 已按要求取消跟踪，仅作本地参考。
 
 ### Windows 命令模板
 
