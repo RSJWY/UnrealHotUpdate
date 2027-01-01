@@ -134,8 +134,20 @@ HotUpdateEditor    Slate、面板状态、旧 UCLASS 入口、反射配置转换
 | 04–05 | 三个 Builder、`PackageHelper / IoStoreBuilder / VersionManager` | 流程、原生工具包装、核对、提交。旧 Builder 仅适配外部调用 |
 | 06–08 | `ChunkManager / Commandlet / Widgets` | 分包决策、预设解码、报告。原本的交互逻辑不移入 Core |
 
-- [ ] **01-D01** 运行 Editor Development、游戏 Development 和 Shipping 编译。检查构建日志与游戏目标模块清单，确认新模块没有进入游戏。再运行 `-run=HotUpdate -help` 和 00 的测试。
-- [ ] **01-D02** 关闭 Unity Build 或通过独立编译验证头文件依赖，检查 Core 的 Public 头无 Editor 私有路径，检查日志声明和符号导出无重复。
-- [ ] **01-D03** 确认旧注册表不改写平台数值，旧面板可以选择基准，命令行仍进入原模式。该阶段尚未切换打包执行路径。
+- [x] **01-D01** 运行 Editor Development、游戏 Development 和 Shipping 编译。检查构建日志与游戏目标模块清单，确认新模块没有进入游戏。再运行 `-run=HotUpdate -help` 和 00 的测试。
+- [x] **01-D02** 关闭 Unity Build 或通过独立编译验证头文件依赖，检查 Core 的 Public 头无 Editor 私有路径，检查日志声明和符号导出无重复。
+- [x] **01-D03** 确认旧注册表不改写平台数值，旧面板可以选择基准，命令行仍进入原模式。该阶段尚未切换打包执行路径。
+
+**2027-01-02 · 01-D**　`52106df / ef1614a → 99daead`。根 `D:/HU01-20270102/`，下文 `Clean`、`Final`、`Dev` 分别指同名独立副本下的 `Saved/HotUpdateBuild/Verification/`。**最终三目标证据在 Clean**。Final 先保留修正前的常规构建，再同步最终源码、重编 Editor 并重放 W1。测试探针只在副本中编入，已归档；去掉探针重编 3/3 后再次运行常规测试，1406 个输入与主工程一致。
+
+> 验证 | 01-D01 | 全新 Clean 用 Build.bat 编译 Win64 GameUpdateEditor Development、GameUpdate Development/Shipping，逐目标 -Mode=JsonExport；-run=HotUpdate -help 和缺版本号负例；重跑 00 回归及新增测试 | 612/612、77/77、66/66 全部退出 0。Editor 1219 模块，游戏 567/518 模块中本插件只有 HotUpdate；CLI 0/1。常规发现/执行/通过 32/32/32（旧 17、增 15），失败跳过 0；完整编辑器 PIE 1/1，Start → 启动 UI → 手动进入 → TopDown 世界运行。00-C 已有 12 个 Pak 共 10644 项校验无误，00-D 比较器 17/17 | Clean/01D-02 下各目标 build.log、run.json、boundary.json、Auto、PostTests、PIE/travel.json、Verify00/summary.json；Final/01D-01/Compare00/tests.log
+> 验证 | 01-D02 | 用 UE 生成的模块定义和编译参数，MSVC /Zs /Y- 每个头、源独立检查，不强制包含 SharedPCH；运行 Test-ModuleBoundaries.ps1 和 dumpbin /EXPORTS、/IMPORTS、/DEPENDENTS | 25/25 退出 0，含 Core 全部 6 个公开头。真实三目标检查退出 0，重复配置等六个负例按预期退出 1。Core DLL 仅依赖 UE 的 Core 模块，LogHotUpdateCore 唯一定义/导出，15 个路径方法唯一导出，Editor 实际导入 FindBaseFileManifest。UHT 注册 33 个旧类型均匹配 | Clean/01D-standalone/checks.json、01D-02/DLL/audit.json、module-boundaries.log、BoundaryFixtures02/summary.json；插件 Tests/Test-ModuleBoundaries.ps1
+> 验证 | 01-D03 | 在旧格式注册表、旧目录迁移及进程重启三次运行 HU01.Compat.Probe；重放旧 CLI 的 W1 三版，另调用旧 BuildCustomPackageAsync | 三次各 1/1，139 项旧观测无差异。迁移后同名版本 0/1/2/3 和自定义根 5 条记录均保留，14 份清单不变，再次打开不改表。W1 三命令均 0，00-D 比较器差异 0；自定义包 1/1，游戏线程完成一次，Pak 实物一致，不注册。未切换正式入口 | Clean/01D-legacy/audit.json、01D-migration/checked.json、reopen-check.txt、01D-custom/checked.json；Final/01D-W1b/comparison.json、verify/report.json
+
+**直接依赖修正**　`Dev/01D-isolated01` 首次无共享头仅 10/23 通过。旧 `HotUpdateEditorTypes.h` 内联调用 `AsyncTask`，补 `Async/Async.h`；`HotUpdateBaseVersionBuilder.h` 声明引用的 `FJsonObject / FJsonValue` 和 `HotUpdateEditorStyle.h` 返回的 `FSlateFontInfo` 只补前置声明。新容器适配器在引用运行时文件工具前显式引入 `Kismet/BlueprintFunctionLibrary.h`。没有修改 Runtime、反射声明和 Builder 行为。`01D-isolated02` 使用旧 UHT 生成头，宏行号 87 与新行 88 不符；重新运行 UBT/UHT 后 `01D-isolated03` 扩至 25 项全部通过，再在 Clean 独立复验。
+
+**兼容性与限制**　W1 首包走 `-output` 自定义归档，1.0.1 自动定位基准，1.0.2 指定 `-manifest`。注册表直接基准 `1.0.1`，双清单首包 `1.0.0`；仅 UFS 时 639 个 Cook 缓存文件大小及时间未变，解出的 `tuning.json` 与源逐字节相等。另用 00-C/W2 的 6 份已 Cook 输入，在 `Clean/01D-io` 实际调用单次工具适配器（1/1），生成 Pak/Utoc/Ucas 共 4167 字节；`-ListContainer` 中 Hero、Icon 与容器头的 7 个字段和旧证据一致，见 `checked.json`。这是工具实测，不是重新验收 W2–W4 或客户端安装。
+
+**复查**　首次常规测试无警告。PIE 的空 ManifestUrl 三条和导航网格一条与 00-B 相同，临时目标已还原；再次常规测试 32/32，有一条读取空 ManifestUrl 的警告。首次 W1 驱动使用含点运行号，在 UE 启动前被拒绝，归档后改用 `01D-W1b/1-0-*`。边界负例首次外部输出解码不符，`BoundaryFixtures02` 重新核对原始返回码和中文错误；未放宽检查。
 
 **回退**　若有反射资产无法打开，先恢复原类型所在模块和声明，再撤销对应的调用迁移。保留已有测试和只读模块骨架，不通过重存用户资产来掩盖兼容问题。
