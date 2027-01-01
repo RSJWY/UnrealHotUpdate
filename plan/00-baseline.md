@@ -68,9 +68,29 @@ if ($LASTEXITCODE -ne 0) { throw 'Commandlet 不可用' }
 | 命令行 | `UHotUpdateCommandlet::Main → ExecuteBasePackage / ExecutePatchPackage` | 输入解析、默认平台、等待、退出码 |
 | 最小包 | `PreComputeChunkMapping → UHotUpdateAssetManager::BuildChunkMap → StripExtraPakChunks.Automation.cs` | Chunk 0、兜底、非资产、移出的文件、必需清单 |
 
-- [ ] **00-B01** 把现有成功路径的关键产物按 [Wiki 目录布局](../Plugins/HotUpdatePlugin/Wiki/PackagingAndUpdates.md)登记。检查自定义输出时首包和基线是否真正放在同一根目录，按实际路径记录。没有历史产物时，交付源码推导的待核对路径表并标明未测，实测补入 00-C。
-- [ ] **00-B02** 运行现有 `HotUpdate.*` 自动化测试并记录发现的测试数量。单独记录 `HotUpdate.Startup.PIEManualEntry` 的 PIE 结果。初始源码有 8 个运行时、6 个版本树和 1 个 PIE 用例，不能把未发现用例当作通过。筛选方式见 [09](09-acceptance.md)。
-- [ ] **00-B03** 从每个入口追踪一次到最终写盘位置，记录谁生成路径、谁启动子进程、谁写清单、谁广播完成。区分当前源码观察和实际运行结果。没有可重放产物时先记录缺口，在 00-C 的第一次实包里补验。
+- [x] **00-B01** 把现有成功路径的关键产物按 [Wiki 目录布局](../Plugins/HotUpdatePlugin/Wiki/PackagingAndUpdates.md)登记。检查自定义输出时首包和基线是否真正放在同一根目录，按实际路径记录。没有历史产物时，交付源码推导的待核对路径表并标明未测，实测补入 00-C。
+- [x] **00-B02** 运行现有 `HotUpdate.*` 自动化测试并记录发现的测试数量。单独记录 `HotUpdate.Startup.PIEManualEntry` 的 PIE 结果。初始源码有 8 个运行时、6 个版本树和 1 个 PIE 用例，不能把未发现用例当作通过。筛选方式见 [09](09-acceptance.md)。
+- [x] **00-B03** 从每个入口追踪一次到最终写盘位置，记录谁生成路径、谁启动子进程、谁写清单、谁广播完成。区分当前源码观察和实际运行结果。没有可重放产物时先记录缺口，在 00-C 的第一次实包里补验。
+
+**2027-01-01 · 514e13c / eef88dd**　新副本 `../HU00B-20270101/`，本节证据相对 `Saved/HotUpdateBuild/Verification/00B-1944/`。构建前后两侧 1385 个输入的 SHA-256 一致。UE 5.9 `GameUpdateEditor Win64 Development` 完整构建 596/596，退出 0。默认日志下 `-run=HotUpdate -help` 退出 0，`-mode=patch` 缺 `-version` 退出 1，均正常关闭。
+
+**测试核对**　按完整名称比对源码、UE 发现列表、开始/成功日志和报告。各进程限时 600 秒，均未超时。下列各组发现数、执行数、通过数相同，失败和跳过均为 0。
+
+| 运行目录 | `HotUpdate.` 后的组名与数量 | 发现 / 执行 / 通过 |
+| --- | --- | --- |
+| `Auto` | Manifest 2、ManifestUrl 1、Download 1、Update 1、Integrity 1、Storage 1、Version 1、Startup.ReadinessAndCommitFailure 1、Editor.VersionManagement 6、Editor.ReleaseOrganization 1 | 16 / 16 / 16 |
+| `Launcher` | Launcher.ErrorDetails 1 | 1 / 1 / 1 |
+| `PIE-TopDown` | Startup.PIEManualEntry 1（完整编辑器） | 1 / 1 / 1 |
+
+`ManifestUrl.Resolution` 和 `Launcher.ErrorDetails` 分别在 `HotUpdateUrl.cpp` 和 `HotUpdateStartWidget.cpp`，不在 `Tests/` 中。前者被 `HotUpdate.Manifest` 一并匹配，后者单独补跑。合计运行时 10、编辑器非 PIE 7、PIE 1。发布整理测试只覆盖夹具，不代表打包。
+
+**PIE 假阳性**　首次 `PIE/` 报 Success，但自动生成的 `TargetGameMap` 为空，`EnterTargetMap` 提前返回，`FHotUpdateCheckTargetMap::Update` 的 `Contains` 空串检查未能识别未切图。该次不计入通过数。仅在副本临时指定 `/Game/TopDown/Lvl_TopDown`，复测日志 `PIE-TopDown/editor.log:2944–3014` 确认插件 Start → 启动 UI → 用例调用手动入口 → 目标世界开始运行。报告有 3 条空 ManifestUrl 警告、1 条导航网格重建警告。副本 INI 已按原始字节还原；未验证下载或打包后挂载。
+
+**00-C 待实包核对**　未找到可重放的历史构建。源码中首包 `-output` 改变游戏归档根，但双清单和最小包剥离容器仍走 `Saved/HotUpdateBuild/Versions/`；补丁自定义输出则连同清单一起改根。以下路径及六个入口的成功构建行为均未实测。
+
+> 验证 | 00-B01 | 扫描主工程、00-A、00-B 默认及旧目录，对照 Wiki、GenerateUATCommand、GetVersionDir 和 CreatePatchContainer | 无历史实包；已列出默认及自定义根、双清单、容器、缓存与基线回退顺序，首包归档与基线分流待实测 | output-scan.csv、outputs.md、source-anchors.csv
+> 验证 | 00-B02 | Build.bat GameUpdateEditor Win64 Development；Automation RunTests 分组运行并比对完整名称，独立运行 PIEManualEntry | 17 个常规用例和 1 个有效 PIE 用例均发现、执行并通过，三个进程退出 0；空目标首测另存未采信 | commands.txt、build.log、test-source-all.csv、test-results.csv、Auto/Report/index.json、Launcher/Report/index.json、PIE-TopDown/Report/index.json、postcheck.json
+> 验证 | 00-B03 | CodeGraph 和副本源码追踪三类 Builder、比较面板、Commandlet 和宿主 staging 脚本，实跑帮助与缺版本号负例 | 六个入口均定位路径、进程、清单和完成责任；CLI 退出 0/1；预收集失败漏广播、仅删除可能报无变化及注册返回值未检查仅为源码观察 | calls.md、source-anchors.csv、Help/editor.log、MissingVersion/editor.log
 
 <a id="00-c"></a>
 ## 00-C　准备固定样本

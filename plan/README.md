@@ -86,3 +86,4 @@
 | --- | --- | --- | --- |
 | 规划 | 0a039f9 / 3731b27 | 静态梳理，未运行 UE 构建 | 从 00-A01 开始 |
 | [00-A 固定对照环境](00-baseline.md#00-a) | 12b8168 / 3731b27 → edc3afd（退出日志修复） | `../HU00A-20270101/Saved/HotUpdateBuild/Verification/`：`00A-1834` 隔离核对、Editor 构建退出 0、默认帮助崩溃退出 3；`00A-1848` 日志级别对照；`00A-native-log-01` 改用 UE_LOG 后默认帮助退出 0、缺版本号退出 1 | 本机 `Package.bat` 已取消跟踪。未打包。下一步 `./plan/Test-Plan.ps1 -Task 00-B01`，核对旧入口和产物。 |
+| [00-B 调用边界与现有测试](00-baseline.md#00-b) | 514e13c / eef88dd | `../HU00B-20270101/Saved/HotUpdateBuild/Verification/00B-1944/`：`outputs.md`、`calls.md`、`test-results.csv`。Editor 构建 596/596，常规 17/17，独立 PIE 1/1，CLI 帮助与负例退出 0/1。 | 空目标 PIE 首次假阳性，指定 TopDown 后已核实切图，4 条警告。无旧实包，首包自定义输出与基线分流待实测。下一步 `./plan/Test-Plan.ps1 -Task 00-C01`，准备独立样本和负例。 |
