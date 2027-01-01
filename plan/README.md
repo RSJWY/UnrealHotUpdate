@@ -25,7 +25,7 @@
 | 阶段 | 先完成 | 交付物与停止点 | 状态 |
 | --- | --- | --- | --- |
 | [00 基线与测试样本](00-baseline.md) | 无 | 能重放现有构建，区分已知问题和回归 | 已验收 |
-| [01 模块与迁移边界](01-modules.md) | 00 | Core 可独立编译，旧入口、类型和配置仍可用 | 待实施 |
+| [01 模块与迁移边界](01-modules.md) | 00 | Core 可独立编译，旧入口、类型和配置仍可用 | 进行中 |
 | [02 资源快照与依赖](02-snapshot.md) | 01 | 新旧清单可读，每个入选项可追溯 | 待实施 |
 | [03 差异与补丁计划](03-patch-plan.md) | 02 | 无副作用预览，能区分无变化、删除和缺失 | 待实施 |
 | [04 构建执行与取消](04-pipeline.md) | 03 | 统一同步和异步路径，失败不继续，完成只通知一次 | 待实施 |
@@ -90,3 +90,4 @@
 | [00-C 固定样本与旧构建实测](00-baseline.md#00-c) | 147d770 / eef88dd | `../HU00C-20270101/Saved/HotUpdateBuild/Verification/00C-2008/`：六组负例、同盘失败。`D:/HU00C-20270101/Saved/HotUpdateBuild/Verification/00C-cross/`：`source-deltas.zip`、`replay-check.json`、`postcheck.json`。W1、W2 均重放至 1.0.2，仅 UFS 时未启动 Cook；12 个 Pak 测试通过。 | 同盘 W1 的相对路径匹配失败，跨盘同输入成功。W3/W4 各移出两个容器，UAT 0、首包清单校验失败 CLI 1，未注册、未跑后续补丁；详见 `minimal-check.json`。只完成采样，未切换正式入口。下一步 `./plan/Test-Plan.ps1 -Task 00-D01`。 |
 | [00-C 后单独修复 W3/W4](00-baseline.md#00-c) | 147d770 / eef88dd → 7e7c655 | `D:/HUMinFix-20270101/Saved/HotUpdateBuild/Verification/minimal-01/audit02.json`：最小 Pak、IoStore 首包 CLI 均从 1 变为 0，双清单、来源版本、文件哈希和注册表已核对，常规自动化 17/17。 | 1.0.1 继承来源正确，但两组补丁都将 10 个未变的白名单及依赖键误报删除，差异核对失败，未发布。留给 02/03-B02。下一步仍为 `./plan/Test-Plan.ps1 -Task 00-D01`。 |
 | [00-D 回归判据](00-baseline.md#00-d) | 8829cdf / 7e7c655 | `D:/HU00D-20270101/Saved/HotUpdateBuild/Verification/00D-2326/`：`baseline.md`、`scan02/`、`tests02/tests.log`、`risks01/targets.json`。重核四组 10 版、28 个实物，比较器 17/17。W1/W2 源增量及历史链可重放。 | 基线已验收，未修正旧行为。目标断言 13/24 符合；真实 CLI 仅删除仍报成功，另 10 条偏差来自离线分支，非完整 UE 验收。W3/W4 误删仍待处理。下一步 `./plan/Test-Plan.ps1 -Task 01-A01`。 |
+| [01-A 模块骨架](01-modules.md#01-a) | 94fe72d / 7d79611 | `D:/HU01-20270102/Dev/Saved/HotUpdateBuild/Verification/01A-01/boundary.json`：Editor 602/602、Game Development 77/77，帮助 0、加载 1/1、菜单和工具栏各 1 项。游戏目标仍仅含 Runtime。 | UBT 返回 0 后打印日志遇到 GBK 编码错误，已保留原始结果并重解析；首次 Python 不能直接读 Sections，Menu02 用原生对象转储核实。未切换打包。下一步 `./plan/Test-Plan.ps1 -Task 01-B01`。 |

@@ -17,12 +17,12 @@
 >
 > **验收**　先完整编译 Editor，运行 -help 和 HotUpdate.Core.Module.Load，再确认游戏目标未带入新模块。普通编辑器菜单只注册一次。
 
-- [ ] **01-A01** 在 [HotUpdatePlugin.uplugin](../Plugins/HotUpdatePlugin/HotUpdatePlugin.uplugin) 增加 `HotUpdateCore`，初始 `Type=Editor`、`LoadingPhase=Default`。保留 `HotUpdate` 的 Runtime / PreDefault 和 `HotUpdateEditor` 的 Editor / Default。检查宿主项目是否有同名模块。
-- [ ] **01-A02** 新建 `C/HotUpdateCore.Build.cs`、`Public/HotUpdateCore.h`、`Private/HotUpdateCore.cpp` 和独立日志类别 `LogHotUpdateCore`。模块启动只注册必要的服务或日志。不要打开窗口、扫描全项目或触发注册表迁移。
-- [ ] **01-A03** 初始公开依赖只列公开头确实需要的 Core、CoreUObject、Engine、HotUpdate。Json、JsonUtilities、Projects、PakFile、AssetRegistry、UnrealEd、DeveloperToolSettings 等按实现引入。不要将 ContentBrowser、ToolMenus、MainFrame、Slate 控件引入 Core。
-- [ ] **01-A04** 在 `E/HotUpdateEditor.Build.cs` 先私有引用 Core。若编辑器公共头直接暴露 Core 类型再转为公开依赖，优先前置声明。保留编辑器直接使用的 Runtime 依赖。Runtime 不允许反向引用 Core 或 Editor。
-- [ ] **01-A05** 处理 `E/Private/HotUpdateEditor.cpp` 的 `StartupModule / ShutdownModule`。当前启动时直接初始化样式、菜单和 Tab。Commandlet 中跳过 UI 注册，关闭时只注销确实注册过的对象。保留命令类的加载，不把整个模块改成 EditorNoCommandlet。
-- [ ] **01-A06** 加一个不依赖 Slate 的自动化用例 `HotUpdate.Core.Module.Load`。验证命令行启动能加载服务，游戏目标编译不需要构建模块。
+- [x] **01-A01** 在 [HotUpdatePlugin.uplugin](../Plugins/HotUpdatePlugin/HotUpdatePlugin.uplugin) 增加 `HotUpdateCore`，初始 `Type=Editor`、`LoadingPhase=Default`。保留 `HotUpdate` 的 Runtime / PreDefault 和 `HotUpdateEditor` 的 Editor / Default。检查宿主项目是否有同名模块。
+- [x] **01-A02** 新建 `C/HotUpdateCore.Build.cs`、`Public/HotUpdateCore.h`、`Private/HotUpdateCore.cpp` 和独立日志类别 `LogHotUpdateCore`。模块启动只注册必要的服务或日志。不要打开窗口、扫描全项目或触发注册表迁移。
+- [x] **01-A03** 初始公开依赖只列公开头确实需要的 Core、CoreUObject、Engine、HotUpdate。Json、JsonUtilities、Projects、PakFile、AssetRegistry、UnrealEd、DeveloperToolSettings 等按实现引入。不要将 ContentBrowser、ToolMenus、MainFrame、Slate 控件引入 Core。
+- [x] **01-A04** 在 `E/HotUpdateEditor.Build.cs` 先私有引用 Core。若编辑器公共头直接暴露 Core 类型再转为公开依赖，优先前置声明。保留编辑器直接使用的 Runtime 依赖。Runtime 不允许反向引用 Core 或 Editor。
+- [x] **01-A05** 处理 `E/Private/HotUpdateEditor.cpp` 的 `StartupModule / ShutdownModule`。当前启动时直接初始化样式、菜单和 Tab。Commandlet 中跳过 UI 注册，关闭时只注销确实注册过的对象。保留命令类的加载，不把整个模块改成 EditorNoCommandlet。
+- [x] **01-A06** 加一个不依赖 Slate 的自动化用例 `HotUpdate.Core.Module.Load`。验证命令行启动能加载服务，游戏目标编译不需要构建模块。
 
 ```text
 HotUpdateEditor    Slate、面板状态、旧 UCLASS 入口、反射配置转换
@@ -30,6 +30,12 @@ HotUpdateEditor    Slate、面板状态、旧 UCLASS 入口、反射配置转换
    │     └─ HotUpdate  共享清单模型、路径安全、文件完整性
    └─ HotUpdate        编辑器直接使用的运行时 API
 ```
+
+**2027-01-02 · 01-A**　主仓库 `94fe72d`，插件 `7e7c655 → 7d79611`，UE 5.9.0 CL 61469031。下文 A–C 的运行号相对 `D:/HU01-20270102/Dev/Saved/HotUpdateBuild/Verification/`。独立副本不共享主工程 Saved 或 Intermediate。骨架公开头只用 Core 的日志声明，暂不引入其余依赖；Editor 为后续转发私有引用 HotUpdateCore。图中 Core → HotUpdate 是后续按需使用的依赖，并非骨架已引入。
+
+> 验证 | 01-A01,01-A02,01-A03,01-A04 | 检查宿主与插件声明，Build.bat GameUpdateEditor Win64 Development -WaitMutex，前后 -Mode=JsonExport 对比依赖 | 无重名；完整构建 602/602 退出 0，三个插件 DLL 齐全。Editor 1218→1219 个模块，仅新增 Editor/Default 的 HotUpdateCore，仅依赖 Core；HotUpdateEditor 私有增加该项，Runtime 依赖不变。1389 个输入核对一致 | 01A-before、01A-01 的 GameUpdateEditor-Development.json；01A-01/Editor/build.log、boundary.json；01A-after/inputs.json
+> 验证 | 01-A05 | UnrealEditor-Cmd -run=HotUpdate -help；另以 -ExecutePythonScript 进入普通编辑器，查找两个 ToolMenu 并执行 obj dump | 两次退出 0。帮助进程加载 Core、跳过 UI，菜单注册 0 次；归一化日志路径和启动开关后与 00-B 命令日志 54 行一致。普通编辑器注册 1 次，工具菜单 HotUpdateTools、工具栏 HotUpdateToolsToolbar 各 1 项。两次均正常注销退出 | 01A-01/Help/editor.log、Menu02/editor.log、boundary.json
+> 验证 | 01-A06 | Automation RunTests HotUpdate.Core.Module.Load；Build.bat GameUpdate Win64 Development -WaitMutex -NoUBA 并核对目标清单 | 自动化发现/执行/通过 1/1/1，失败和跳过 0，TestExit 0。游戏完整编译 77/77 退出 0，567 个模块与迁移前相同，插件仅 HotUpdate | 01A-01/Load/Report/index.json、Development/build.log、GameUpdate-Development.checked.json
 
 <a id="01-b"></a>
 ## 01-B　处理反射、日志和旧头文件
