@@ -57,9 +57,14 @@ HotUpdateEditor    Slate、面板状态、旧 UCLASS 入口、反射配置转换
 | `HotUpdateEditor.h`、`HotUpdateNotificationHelper`、`HotUpdateEditorStyle` | UI 只在 Editor。旧业务文件依赖编辑器日志的地方改为 Core 日志或诊断，不将通知服务透传进 Core |
 | 普通函数与不依赖反射的类 | 按职责迁移实现，跨模块符号使用 `HOTUPDATECORE_API`。如旧头仍被外部引用，保留转发头或薄包装，避免两份实现 |
 
-- [ ] **01-B01** 在主项目和插件搜索 `/Script/HotUpdateEditor`、`HotUpdateEditorTypes.h`、配置键、反射类型及外部引用。记录仍有消费者的入口。对旧版编辑器设置、蓝图加载、面板恢复做一次冒烟验证。
-- [ ] **01-B02** 对照迁移前后 `/Script/HotUpdateEditor` 下的类型清单，逐项核对枚举数字和配置节。若发现必须移动反射类型，另列 Core Redirects、配置迁移、旧资产加载和重新保存测试，本轮禁止批量改模块名。
-- [ ] **01-B03** 第一批仅提取无 UI、无 Editor 类型的路径与版本目录计算服务，保留 `HotUpdateUtils` 转发。验证默认、指定根、旧 `HotUpdateVersions` 和 `BaseVersionBuilds` 根的查找顺序。预览应使用只读入口。
+- [x] **01-B01** 在主项目和插件搜索 `/Script/HotUpdateEditor`、`HotUpdateEditorTypes.h`、配置键、反射类型及外部引用。记录仍有消费者的入口。对旧版编辑器设置、蓝图加载、面板恢复做一次冒烟验证。
+- [x] **01-B02** 对照迁移前后 `/Script/HotUpdateEditor` 下的类型清单，逐项核对枚举数字和配置节。若发现必须移动反射类型，另列 Core Redirects、配置迁移、旧资产加载和重新保存测试，本轮禁止批量改模块名。
+- [x] **01-B03** 第一批仅提取无 UI、无 Editor 类型的路径与版本目录计算服务，保留 `HotUpdateUtils` 转发。验证默认、指定根、旧 `HotUpdateVersions` 和 `BaseVersionBuilds` 根的查找顺序。预览应使用只读入口。
+
+**2027-01-02 · 01-B**　`36dfba3 / 7d79611 → 8cbeb6b`。迁移前 24 个文件包含旧类型头，52 个文件引用反射类型，20 个文件使用 `HotUpdateUtils`，均在 Editor 内。消费者包括 Commandlet、三类 Builder、VersionManager、IoStoreBuilder、设置与 Widgets。五个 `HotUpdate.LastUsed.*` 面板节仍使用 `GEditorPerProjectIni`。496 个资产和地图未检出旧模块字面路径；蓝图冒烟只证明现有资产可加载，不声称它们引用了 Editor 类型。
+
+> 验证 | 01-B01,01-B02 | 扫描主项目、四个插件及配置；在迁移前后编入同一隔离探针，Automation RunTests HU01.Compat.Probe，compare_legacy.py 比对 | 两次各发现/执行/通过 1/1/1，退出 0。139 项观测无差异，含 33 个注册类型、34 个枚举值（含 MAX）、15 个配置字段和 Editor/Plugins/HotUpdate。平台仍为 0/1/2/3。BP_TopDownCharacter、BP_DoorFrame 蓝图及生成类加载成功，旧设置 7/1701 和更新面板版本 7.1.9、自定义输出、非首项基准 7.1.0 均恢复，能选择自定义根及 Android_ASTC | 01B-before02 和 01B-compare01 的 consumers.json、observed.json、audit.json、Probe/Report/index.json、HU01LegacyProbe.cpp
+> 验证 | 01-B03 | 编译 GameUpdateEditor Win64 Development；Automation RunTests HotUpdate.Core+HotUpdate.Editor.Paths+HotUpdate.Editor.Compatibility+HotUpdate.Editor.VersionManagement+HotUpdate.Editor.ReleaseOrganization；去除临时探针后复查 -run=HotUpdate -help | 纯插件构建 10/10，发现/执行/通过 13/13/13，失败、跳过、警告均 0，帮助退出 0。默认查找顺序为 Versions、HotUpdateVersions、Base、BaseVersionBuilds，显式根不回退；同名四平台与纹理目录、空版本、越根、非法平台和旧前缀边界通过。15 份夹具哈希未变，未迁移旧表 | 01B-01/Editor/build.log、Paths/Report/index.json、RestoredEditor/build.log、Help/editor.log；01B-compare01/audit.json、fixtured.json
 
 <a id="01-c"></a>
 ## 01-C　确定贯穿各阶段的输入与结果
