@@ -108,6 +108,12 @@
 - [x] **04-D02** 同步与异步回放同一输入。断言结果、错误和执行顺序一致，验证栈对象和面板生命周期。
 - [x] **04-D03** 覆盖取消、重复请求、进程竞争、提交期间取消及下一次重试。分别记录替身与实际执行过的路径，不能将两类证据合并。
 
-> 验证 | 04-D01,04-D02,04-D03 | D:/HU04-20270102 下 python -B check.py 04D-clean01 final targets help；finalstand.py 04D-clean01；locks.py Final 04D-clean01；finalpie.ps1；matrix.py 04D-clean01 | Win64 三目标、模块检查和 79 个独立编译单元退出 0；常规发现/执行/通过 109/109/109，独立 Pipeline 18/18、PIE 1/1，失败 0。两轮各 52 个替身断点，后续 0 步、完成一次、释放后重试 52/52；4 对同步异步结果一致，关窗和旧订阅零通知；三处取消均零注册，工具尾写后清理，提交门后按真实返回值结束。真实三进程各 1/1，冲突均 Busy，释放后各 7 步；旧 CLI 帮助/缺版本/非法首包退出 0/1/1，独立 Slate 1/1 | Final/Saved/HotUpdateBuild/Verification/04D-before、04D-clean01 下 audit.json、compile.json、matrix.json（310 个 RunId）、Lock/checked.json、PIE/travel.json，Dev 同运行号 Panel/Report/index.json
+> 验证 | 04-D01,04-D02,04-D03 | D:/HU04-20270102 下 python -B check.py 04D-final02 final targets help；stand04Dfinal.py 04D-final02；panel04C.py 04D-final02 04C-fix01 04D-final02；locks.py Final 04D-final02；pie04Dfinal.ps1；matrix.py 04D-final02；audit04Dfinal.py | Win64 三目标、模块检查及 79 个独立编译单元退出 0；常规发现/执行/通过 112/112/112，独立 Pipeline 21/21、PIE 1/1、Slate 2/2，失败 0。两轮各 52 个故障断点，后续 0 步、完成一次、重试 52/52。4 对回放的请求、线程序列、结果和错误均符合预期；补丁计划双摘要及键一致。三处取消均零注册，延迟工具尾写后清理，提交竞争的通知与实际结果一致。真实三进程各 1/1，两类冲突均 Busy，重试各 7 步。旧 CLI 帮助/缺版本/非法首包退出 0/1/1 | 各副本 Saved/HotUpdateBuild/Verification/ 下 Clean 04D-rebuild01；Final 04D-final02 下 audit.json、compile.json、matrix.json（318 个独立 RunId）、verified.json、Lock/checked.json、PIE/travel.json；Dev 同运行号 Panel/Report/index.json
+
+**复核边界**
+
+- `SyncAsyncParity` 的补丁成功与 Cook 失败场景分别用 `Sample(0, 2)` 独立运行 `AnalyzePatch`。Cook 集合是 Body、Hero、Icon，UE 入包集合只有 Hero、Icon，UFS 为 tuning.json。分析使用真实纯数据算法，编译、Cook、出包、提交仍是替身。
+- `Dev/04D-negative01/comparison.json`：仅在隔离副本同时注入异步请求标记变动、`RevalidatePatch` 跑错线程和成功回调误报取消。旧断言 2/2 误过；补强后两项均检出，UE 进程仍返回 0，按报告判失败。已恢复副本并重编，以上正式验收不含注入。
+- `Clean/04D-W1/comparison.json`：另用 `replay04D.py run`、`replay04D.py compare` 重放旧 CLI，三版日志分别确认 `BuildRoute=Legacy`。清单和实物列包与 00-D 对照差异 0，纯 UFS 版未调 Cook。这不是新执行器的实包验收。
 
 **退出条件**　新执行器通过上述用例，面板和命令行现有入口仍可运行。执行器未接真实产物时在进度表标明仅通过替身测试。若线程切换异常，停用新入口并回到旧 Builder，不关闭已验证的前置保护。
