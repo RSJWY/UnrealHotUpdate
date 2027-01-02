@@ -58,7 +58,9 @@
 - [x] **04-B02** 异步路径由服务持有任务直到终态，面板只订阅。游戏线程分段继续，禁止游戏线程等待需要游戏线程才能完成的 Future。模块关闭时停止接单、请求取消、解除委托并确认后台不再执行卸载模块代码。
 - [x] **04-B03** 进度通知含阶段、当前项、总数、消息和是否可取消。阶段内单调，未知总量只显示忙碌。后台批量采样，避免每个哈希都向 UI 排一个任务。
 
-> 验证 | 04-B01,04-B02,04-B03 | D:/HU04-20270102 下 python -B check.py 04B-03 help；run.py Dev 04B-03/InvalidBase base -- -version=invalid -platform=Windows | Editor、常规退出 0，101/101 通过、失败 0。EarlyExit 验预收集、栈对象和无效混选；OwnerRelease 验关闭后持有到 GT 通知。三模式及 Cook 失败同步异步结果相同，各完成一次；ClosedPanel、TaskShutdown、4096 项 ProgressSampling 通过。旧 CLI 帮助 0、缺版本和非法首包各 1 | Dev/Saved/HotUpdateBuild/Verification/04B-03/audit.json、new-cases.json、InvalidBase/editor.log
+> 验证 | 04-B01,04-B02,04-B03 | D:/HU04-20270102 下 python -B check.py 04B-fix01 final help；run.py Final 04B-fix01/InvalidBase base -- -version=invalid -platform=Windows；probe04Bgreen.py 04B-green02 4.2.3；variant04B.py 04B-variants03 4.5 new；branches04B.py 04B-patch01；replay04B.py run 和 compare | Editor、常规与定向退出 0，发现/执行/通过分别 110/110/110、7/7/7。早退逐次计数、栈对象、保活、关闭、4096 项采样、四组同步异步对照和首包哈希期取消通过。隔离探针 1/1、6/6、7/7：异步补丁依赖查询回到 GT，空依赖不调 Cook，首包 244 次哈希移至后台且逐项相同。旧 CLI 帮助/缺版本/非法首包退出 0/1/1；另用 Legacy 真实重放 W1 三版均退出 0，00-D 对照差异 0 | 各副本 Saved/HotUpdateBuild/Verification/ 下 Final 04B-fix01/audit.json、handoff.json，Sample 04B-red01、04B-green02 的 thread-check.json，04B-variants03、04B-patch01 的 checked.json，Replay 04B-W1/comparison.json
+
+**旧入口复核**　初验 `Dev/04B-03` 的 101 条自动化覆盖了新执行器和旧 Builder 的早退，但没进入旧异步补丁查依赖及首包 UAT 后计算哈希的分支。隔离复现时在访问 AssetRegistry 前拦下工作线程调用，首包 244 次哈希均在游戏线程。修复后用旧任务托管器分段继续，直到最终回调才释放占用。Sample 使用暂存输入和 Cook 失败替身；实际 UAT、Cook 和列包对照仅来自 Replay 的旧 CLI，不是新执行器接入实包。
 
 <a id="04-c"></a>
 ## 04-C　并发、失败与清理
