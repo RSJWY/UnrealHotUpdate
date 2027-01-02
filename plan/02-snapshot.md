@@ -103,11 +103,24 @@
 >
 > **验收**　有效扩展、缺失扩展、摘要过期、主清单损坏、重复键冲突分别验收。读完原文件内容和修改时间不变。
 
-- [ ] **02-D01** 新建 `C/Private/Snapshot/SourceSnapshotReader.cpp`。统一 `LoadBaseFileManifest` 与 `FHotUpdateDiffTool::ParseManifestFile` 对基线的解析，保留现有版本比较工具可读的输入格式。比较模式可以报告信息不足，构建模式必须具备可用的源记录与容器信息。
-- [ ] **02-D02** 优先确认 `filemanifest.json` 的版本、平台、`baseVersion`、`files` 和 `containers`。没有 `packageKind` 的旧首包按现有兼容逻辑识别。对旧键沿用 `SplitHashesByAssetType` 规则，无法唯一分类时报告，不自行重命名。
-- [ ] **02-D03** 新增可选的 `BuildInfo/SourceSnapshot.json`，见 [08](08-config-ci.md)。基础字段包括 `schemaVersion=1`、`version`、`platform`、`fileManifestHash`、`scopeDigest`、`entries`、`edges`。只有版本、平台和文件清单摘要均匹配才使用扩展信息。旧基线缺少扩展信息时允许源哈希比较，禁止用今天的依赖图伪造历史。
-- [ ] **02-D04** 扩展文件损坏或版本过高时警告并退回原文件清单，必须依靠历史依赖才能证明的操作明确显示 Unknown。主清单损坏、重复键冲突或平台不符要阻断构建。
-- [ ] **02-D05** 先在测试目录做写入和读回。05 接入临时产物目录，08 统一留档。预览默认不落盘。
+- [x] **02-D01** 新建 `C/Private/Snapshot/SourceSnapshotReader.cpp`。统一 `LoadBaseFileManifest` 与 `FHotUpdateDiffTool::ParseManifestFile` 对基线的解析，保留现有版本比较工具可读的输入格式。比较模式可以报告信息不足，构建模式必须具备可用的源记录与容器信息。
+- [x] **02-D02** 优先确认 `filemanifest.json` 的版本、平台、`baseVersion`、`files` 和 `containers`。没有 `packageKind` 的旧首包按现有兼容逻辑识别。对旧键沿用 `SplitHashesByAssetType` 规则，无法唯一分类时报告，不自行重命名。
+- [x] **02-D03** 新增可选的 `BuildInfo/SourceSnapshot.json`，见 [08](08-config-ci.md)。基础字段包括 `schemaVersion=1`、`version`、`platform`、`fileManifestHash`、`scopeDigest`、`entries`、`edges`。只有版本、平台和文件清单摘要均匹配才使用扩展信息。旧基线缺少扩展信息时允许源哈希比较，禁止用今天的依赖图伪造历史。
+- [x] **02-D04** 扩展文件损坏或版本过高时警告并退回原文件清单，必须依靠历史依赖才能证明的操作明确显示 Unknown。主清单损坏、重复键冲突或平台不符要阻断构建。
+- [x] **02-D05** 先在测试目录做写入和读回。05 接入临时产物目录，08 统一留档。预览默认不落盘。
+
+**2027-01-02 · 02-D**　`c48b983 / 187ff8e → fae99b3`。两个旧入口共用 `FHotUpdateSourceSnapshotReader::Read`，Core 私有增加 `Json` 以读取 JSON 令牌、构建 DOM 和写测试扩展。比较接受 `files`、`assets` 和 `versionInfo.versionString`；补丁 Builder 在编译和 Cook 前校验主清单，源记录与后续继承的容器取自同一次读取。调整的两个 Editor 头仅涉及私有签名和上下文；没有改公开入口、Runtime、差异算法或打包工具。扩展只允许通过 `WriteTestExtension` 在自动化 GUID 目录显式新建，不能覆盖已有文件。已更新[插件 Wiki](../Plugins/HotUpdatePlugin/Wiki/PackagingAndUpdates.md)。
+
+> 验证 | 02-D01 | 在旧版和最终版分别运行 HU02.Reader.Editor、editor_ref.py；重跑 HotUpdate.Editor.Snapshot.ReadOnlyBaseline | 两次探针各 1/1，退出 0。11 对清单的版本、四类集合、每键大小与哈希逐项一致。40 份输入中原 ValidateConfig 接受 39 份，新版接受 10 份真实清单和 chunkId、附属文件两个有效样本，另 28 份阻断构建；files-only、assets-only 各 4 项仍可比较。12 份原件及 40 份样本的 SHA-256 和修改时间不变 | Sample/02D-before01/EditorReads、02D-pair02/EditorReads 下的 observed.json 和 review.json；验证根 Inputs/source.json、state.json
+> 验证 | 02-D02 | LegacyFallback、ManifestValidation、ContainerHistory；replay.py 02D-ufs01 02D-03 02D-pair02 在两个独立副本运行旧补丁命令及 UnrealPak -List、-Test、-Extract | 三项通过。W1 无扩展、W2 有扩展，1.0.1 → 1.0.2 的 CLI 及各三条工具命令均退出 0，未 Cook。两份新清单首包均为 1.0.0，注册直接基准 1.0.1，源记录 251 项，原 Pak 或 IoStore 记录完整保留，新增单 Pak 1522 字节，解出 tuning.json 25 字节与源相同。未自动写扩展 | 验证根 02D-ufs01-W1 和 02D-ufs01-W2 下 Saved/HotUpdateBuild/Verification/02D-ufs01/result.json、editor.log、ScratchOutput
+> 验证 | 02-D03,02-D05 | dual.py 02D-pair02 HU02Graph HU02Read HU02EditorReads；history_check.py、graph_check.py 及 ExtensionRoundTrip、ExtensionWriteGuards | D/E 两盘各重放 W1/W2 三版、W3/W4 两版，共 20 次写入读回。每盘 2526 条文件记录、15906 条直接边；原始字节摘要、容器顺序和来源、稳定序列、图均一致，两盘扩展逐字节相同，无本地路径。缺失或禁用扩展时文件可比、关系 Unknown；拒绝覆盖和把 261 项写给 251 项主清单。两个文件读取前后内容和时间不变 | Sample/02D-pair02/roundtrips.json、graph-comparison.json、HU02Read.cpp、Observed 各版的 W*-history.json 与 W*-SourceSnapshot.json；Final/02D-clean02/audit.json
+> 验证 | 02-D04 | ExtensionFallback、cli_check.py 02D-cli01 02D-pair02；旧 -run=HotUpdate -mode=patch 执行 12 次 | 平台错、重复键、JSON 损坏、缺 Ucas、直接基准错、无容器历史各退出 1，均止于配置校验。缺扩展、匹配扩展、过期、高版本、坏 JSON 及旧 IoStore 输入各退出 0、未变 251 项；三种坏扩展均警告 InvalidSnapshotExtension，无 Cook、注册或新版本。合法扩展不能挽救损坏主清单 | Sample/02D-cli01/result.json、各次 editor.log；Dev/02D-03/Tests/Report/index.json、SourceSnapshotReaderTests.cpp
+
+**构建和回归**　UE 5.9.0 CL 61469031、Win64。`Final/02D-clean01` 全新副本 Editor Development、Game Development/Shipping 分别 628/628、77/77、66/66。补齐四个负例后 `02D-clean02` 重编 Editor 8/8，两个游戏目标均为最新，三目标退出 0；JsonExport 1219/567/518 模块，游戏仍仅含 `HotUpdate`。帮助 0、缺版本 1。Dev `02D-03` 和 Final `02D-clean02` 常规均发现/执行/通过 63/63/63，失败跳过 0，进程 0，各有 1 条旧空 ManifestUrl 警告。完整编辑器 PIE 单独 1/1，Start → 启动 UI → 手动入口 → TopDown；3 条空 URL、1 条导航警告。副本临时 INI 已恢复，1430 项输入一致。见 `Final/02D-clean02/modules-utf8.txt`、`PIE/travel.json`、`audit.json`、`02D-after-pie/inputs.json`。
+
+**失败与修正**　`Dev/02D-red01` 旧版新增测试实际 1 项失败，平台、覆盖重复键、仅可比较的输入三条漏检；`02D-more-red01` 两项共四条失败（包头别名、无效读模式、早于首包或晚于当前基线的来源）。两次进程虽退出 0 均按报告判失败。最终版全部重跑通过。`02D-01` 编译后输入有变化未采信；`02D-standalone01` 暴露旧 Builder 对共享头的依赖，显式补齐 Kismet 和 Json 头，`02D-standalone03` 独立检查 53/53，最后再检查 11 个受影响头源 11/11（`02D-standalone04`）。`Sample/02D-pair01` 的副本探针跨文件函数误标 static 导致链接失败，仅修正探针后以 `02D-pair02` 复验。
+
+**阶段结论**　16 项通过。00 默认范围没有未解释的缺项。正式资源采集和差异策略未切换，W3/W4 旧补丁仍会把范围缩小造成的 10 个缺项误报为删除，逐键对照见 02-A。未实测其他平台和客户端安装。03 仍需核对所选基准与注册关系、区分范围变化和删除；05、08 才接入正式扩展暂存与留档。
 
 ### 验收
 
