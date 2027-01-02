@@ -119,8 +119,29 @@
 | PreviewReadOnly | 注入计数器并比较关键目录前后摘要 | 构建进程、注册写入、INI 修改、发布输出均为 0 |
 | Stale | 预览后改内容、基线、规则、增加文件 | 均拒用旧计划。仅调面板列宽不影响计划 |
 
-- [ ] **03-D01** 为本节表中所有数据行建立可重复的测试，保留实际测试全名和每行的关键断言。无变化与删除都可能没有待打包文件，必须分别断言最终状态。
-- [ ] **03-D02** 对预览注入可计数的编译、Cook、打包、版本写入替身。旧目录与新目录分别取前后清单，显式输出报告之外均不得写入。
-- [ ] **03-D03** 对同一组基线分别从比较适配器和预览入口执行。输出只在一边出现的键、对应原因和修正证据，无法解释时不切换调用方。
+- [x] **03-D01** 为本节表中所有数据行建立可重复的测试，保留实际测试全名和每行的关键断言。无变化与删除都可能没有待打包文件，必须分别断言最终状态。
+- [x] **03-D02** 对预览注入可计数的编译、Cook、打包、版本写入替身。旧目录与新目录分别取前后清单，显式输出报告之外均不得写入。
+- [x] **03-D03** 对同一组基线分别从比较适配器和预览入口执行。输出只在一边出现的键、对应原因和修正证据，无法解释时不切换调用方。
 
 **切换条件**　对现有可比较样本，旧比较面板与新比较服务的四类数目需逐键核对。未解释差异禁止接到正式构建。回退仅撤掉读取新计划的适配器，保留负例。
+
+**2027-01-02 · 03-D**　主仓库 `0895d70`、插件 `0819db0 → 966fdcd`。共享夹具只准备输入，保留 A 和 C 原有 13 个测试体。`FRun` 的正控用生成的计划调用替身，再隔离检查每次预览。Core 不反向依赖 Editor，实际 `FHotUpdateDiffTool` 对照在 Sample 另行运行。
+
+以下 9 个新增测试按上表顺序注册于 [PatchPlanTests.cpp](../Plugins/HotUpdatePlugin/Source/HotUpdateCore/Private/Tests/PatchPlanTests.cpp)，`DeleteOnly`、`MixedDelete` 分别执行：
+
+```text
+HotUpdate.Core.Plan.AddModify
+HotUpdate.Core.Plan.ExternalOnly
+HotUpdate.Core.Plan.NoChanges
+HotUpdate.Core.Plan.DeleteOnly
+HotUpdate.Core.Plan.MixedDelete
+HotUpdate.Core.Plan.ScopeOrReadFailure
+HotUpdate.Core.Plan.FormatMismatch
+HotUpdate.Core.Plan.PreviewReadOnly
+HotUpdate.Core.Plan.Stale
+```
+
+> 验证 | 03-D01,03-D02 | 干净 Final `python -B check.py 03D-clean01 final targets help`，另跑 `Automation RunTests HotUpdate.Core.Plan` 和 `HotUpdate.Startup.PIEManualEntry`；Sample `HU03.Final.PhysicalRead` | UE 5.9 Editor Development 638/638、Game Development 77/77、Shipping 66/66，退出 0；游戏目标只含 HotUpdate。常规发现/执行/通过 91/91/91，Plan 子集复跑 22/22/22，PIE 1/1/1，均无失败或跳过，退出 0。七类替身正控各 1 次，预览均 0 次；带旧表迁移候选的 GUID 目录前后清单一致。实盘独占锁导致 FileHashFailed 和 IncompleteScan，删除 0，释放后 Ready。独立探针核对每个测量窗口 22 项及子进程增量 0 | Final `03D-clean01/audit.json`、`Plan/Report/index.json`、`PIE/travel.json`、`modules-utf8.txt`，`03D-standalone01/checks.json`（70/70）；Sample `03D-final01/Locked`、`Observe/guard-Lock.json`
+> 验证 | 03-D03 | Sample `HU03.Final.Parity` 对同源输入执行 `CompareManifests` 和 `AnalyzePatch`，再运行 `python -B parity.py 03D-final01` 独立核对分类、键、大小、哈希和原因 | 84 对、14340 行；四类完全相同 66 对，18 对共 72 个分类差异均为历史清单独有的删除项：42 次 ScopeChanged、30 次 IncompleteScan，未解释 0。W3/W4 恢复原范围后稳定序列与 02 采集一致，各 259 未变、删除 0。五键正负投影 28 对全部一致。最后同版独立探针共执行并通过 12 次，退出 0 | Sample `03D-final01/Observe/parity.json`、`key-deltas.json`、`checked.json`；首次改名对照 `03D-control02/first-deltas.json` → `D:/HU03-20270102/D2-input-correction.json` → `03D-compare01/checked.json`
+
+**解释与边界**　初次负例使用了不同测试名 `retuned.json` 和 `renamed.json`，4 对实际不一致，停止验收后从磁盘重采集比较清单，未放宽断言。同版与反向源对照只将源内容投影到新的测试目标版本，不是允许降级构建。以 1.0.0 → 1.0.1 为例，核对实际容器成员和游戏目标模块后，完整工程 W1/W2 仍各有 71 个硬引用目标缺少提供方证据，恢复原范围的 W3/W4 各 78 个（含 Niagara 资源和编辑器脚本引用）。这些不在五键样本内，无法证明可用不等于文件已删除。预览保留 `MissingProvider` 阻断和引用路径，不能将逐键一致当成可发布。未切换正式 Builder、面板构建或 CLI 发布规则。
