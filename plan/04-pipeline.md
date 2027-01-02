@@ -54,9 +54,11 @@
 | 刷新面板、通知、委托 | 切回游戏线程。用弱引用和 RunId 过滤已关闭面板与过期回调 |
 | 同步 Commandlet | 在所属线程按顺序调用，不把任务派回正被阻塞的游戏线程。没有面板依赖，不要求 Builder 必须由共享指针构造 |
 
-- [ ] **04-B01** 逐处处理 `BuildPatchPackageAsync` 预收集失败、`BuildBaseVersion` 的同步栈对象与异步 `AsShared`、`ExecuteBuildInternal` 的 Promise 等待、`BuildCustomPackageAsync` 预解析和 `UHotUpdateCommandlet` 的等待循环。测试早退、失败和关窗。
-- [ ] **04-B02** 异步路径由服务持有任务直到终态，面板只订阅。游戏线程分段继续，禁止游戏线程等待需要游戏线程才能完成的 Future。模块关闭时停止接单、请求取消、解除委托并确认后台不再执行卸载模块代码。
-- [ ] **04-B03** 进度通知含阶段、当前项、总数、消息和是否可取消。阶段内单调，未知总量只显示忙碌。后台批量采样，避免每个哈希都向 UI 排一个任务。
+- [x] **04-B01** 逐处处理 `BuildPatchPackageAsync` 预收集失败、`BuildBaseVersion` 的同步栈对象与异步 `AsShared`、`ExecuteBuildInternal` 的 Promise 等待、`BuildCustomPackageAsync` 预解析和 `UHotUpdateCommandlet` 的等待循环。测试早退、失败和关窗。
+- [x] **04-B02** 异步路径由服务持有任务直到终态，面板只订阅。游戏线程分段继续，禁止游戏线程等待需要游戏线程才能完成的 Future。模块关闭时停止接单、请求取消、解除委托并确认后台不再执行卸载模块代码。
+- [x] **04-B03** 进度通知含阶段、当前项、总数、消息和是否可取消。阶段内单调，未知总量只显示忙碌。后台批量采样，避免每个哈希都向 UI 排一个任务。
+
+> 验证 | 04-B01,04-B02,04-B03 | D:/HU04-20270102 下 python -B check.py 04B-03 help；run.py Dev 04B-03/InvalidBase base -- -version=invalid -platform=Windows | Editor、常规退出 0，101/101 通过、失败 0。EarlyExit 验预收集、栈对象和无效混选；OwnerRelease 验关闭后持有到 GT 通知。三模式及 Cook 失败同步异步结果相同，各完成一次；ClosedPanel、TaskShutdown、4096 项 ProgressSampling 通过。旧 CLI 帮助 0、缺版本和非法首包各 1 | Dev/Saved/HotUpdateBuild/Verification/04B-03/audit.json、new-cases.json、InvalidBase/editor.log
 
 <a id="04-c"></a>
 ## 04-C　并发、失败与清理
