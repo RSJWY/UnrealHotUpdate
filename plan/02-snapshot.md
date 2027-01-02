@@ -52,10 +52,20 @@
 | Placement | 区分计划归属、已核对的实际 Chunk、未知归属。旧 `source=base/patch` 不足以推断精确 Chunk |
 | LocalSourcePath | 只在执行时有效。机器绝对路径不作为对比键，不写入可共享快照 |
 
-- [ ] **02-B01** 在新采集器中消除旧 `ComputeChanges` 中「找不到虚拟映射就使用绝对路径」的回退。复用包名转换函数、`FilePathToContentMountPath` 和已挂载的插件根。无法解析时给出 `UnmappedPath`，不要隐式扩展现有可打包范围。
-- [ ] **02-B02** 统一路径分隔符，保留规范大小写。拒绝越界、空键、冲突的同名键及同一资源映射到多个源文件。同一来源被不同规则重复选中时合并原因。不要把 `/Game/UI2` 当作 `/Game/UI` 子目录。
-- [ ] **02-B03** 文件读取失败、大小为负、哈希为空、计算中发生变化、注册表未就绪都属于扫描不完整。重试一次仍不稳定时报告具体键，不能当成删除。合法空文件与读取失败分别验证。
-- [ ] **02-B04** 先对记录键和边排序，再生成稳定序列。并行哈希按批执行，有取消检查和并发上限。输出顺序不依赖 TMap 遍历或任务完成顺序。
+- [x] **02-B01** 在新采集器中消除旧 `ComputeChanges` 中「找不到虚拟映射就使用绝对路径」的回退。复用包名转换函数、`FilePathToContentMountPath` 和已挂载的插件根。无法解析时给出 `UnmappedPath`，不要隐式扩展现有可打包范围。
+- [x] **02-B02** 统一路径分隔符，保留规范大小写。拒绝越界、空键、冲突的同名键及同一资源映射到多个源文件。同一来源被不同规则重复选中时合并原因。不要把 `/Game/UI2` 当作 `/Game/UI` 子目录。
+- [x] **02-B03** 文件读取失败、大小为负、哈希为空、计算中发生变化、注册表未就绪都属于扫描不完整。重试一次仍不稳定时报告具体键，不能当成删除。合法空文件与读取失败分别验证。
+- [x] **02-B04** 先对记录键和边排序，再生成稳定序列。并行哈希按批执行，有取消检查和并发上限。输出顺序不依赖 TMap 遍历或任务完成顺序。
+
+**2027-01-02 · 02-B**　`692bc69 / f2ef4cd → 1519a6d`。`FHotUpdateSourceSnapshotBuilder::Build` 只接收请求和冻结输入。Core 不能引用 Editor 的 `FilePathToContentMountPath`，故 `FSourcePaths` 用已冻结的 `/Game` 根复现相同映射，逐文件与旧函数对照。包按冻结长包名和实际包头位置互证；只遍历外部包不生成文件记录。目录规则的摘要不随枚举改变，显式手选键参与摘要。`MakeStableSequence` 是比较用字节序列，不是扩展文件格式。
+
+> 验证 | 02-B01,02-B02 | Automation 的 PortableKeys、FilesAndPackages、MappingConflicts、ScopeDigest、NeverCookBoundary、CaseConflicts；dual.py 02B-pair01 在 D、E 两个工程根分别重放 00 三版 | 六个测试通过。含中文、多点 UFS、插件、地图、UI 与 UI2、手选、大小写冲突、多源、空键、越界。实盘 6 次 Commandlet 均退出 0；默认 250/251/251、加目录 260/261/261 项，全部对齐旧映射和逐项大小、哈希。两个范围各自三版摘要不变，范围之间不同 | Dev/02B-02/Tests/Report/index.json；Sample/02B-pair01/cross-root.json、HU02Scan.cpp，另一个副本 E:/Unreal/HU02Replay-20270102/Sample 下同运行号
+> 验证 | 02-B03 | PartialScan、ReadRetry、DiskHashParity；locked.ps1 02B-lock02 对副本 UFS 独占只读再释放 | 负大小、缺文件、空哈希、中断及未就绪均不能生成完整快照；一次变动重读成功，连续变动两次即停。0、19、1048613 字节三种实盘输入与原函数一致。锁定 txt_pak.txt 得 FileHashFailed、0 项、无稳定序列；释放后 1 项、144 字节，内容时间不变；两个探针均按预期退出 0 | Dev/02B-02/Tests、SourceSnapshotTests.cpp；Sample/02B-lock02/checked.json、Lock 和 Release 下的 run.json
+> 验证 | 02-B04 | BoundedOutOfOrder 和双根探针；GameUpdateEditor Development、GameUpdate Development/Shipping，JsonExport 与 Test-ModuleBoundaries.ps1、常规自动化、cl /Zs /Y- | 7 次读峰值 2，首批逆序，返回时在途 0；实盘并发 1 对后台 7、逆序并替换本地路径，三版两范围 6 对序列逐字节相等。编译 19/19、77/77、66/66，模块边界、Core 独立编译 21/21 通过。常规发现/执行/通过 50/50/50，失败跳过 0，退出 0；帮助 0、缺版本 1 | Sample/02B-pair01/Observed 各版 standard.bin、withDirs.bin、editor.log；Dev/02B-01/Editor、02B-02 下各目标 run.json、modules-utf8.txt、review.json、02B-standalone01/checks.json
+
+**线程与依赖**　`CalculateFileHash` 在读错时经 `HU_LOG` 访问 ALS 的 UObject 设置。游戏线程单并发路径直接使用原函数；后台及并行批次用同样的 1 MiB 分块、流式 SHA-1 和原 `BytesToHex`，不触发该日志分支。Core 仅私有增加 `HotUpdate`（文件工具）、`Engine`（工具基类 `UBlueprintFunctionLibrary`）、`CoreUObject`（包名语法和扩展名），没有改 Runtime。默认并发 4，上限 8。
+
+**复核**　首次外部比较器将 A 按忽略大小写排序的边与 B 的精确排序直接比较，55 条软边集合相同但顺序不同。对照侧改按相同规则排序，仍逐项核对重复数和 B 的有序性。首次锁定探针的版本参数被 PowerShell 拆分，引用完整参数后另起 `02B-lock02`。常规测试仍有 1 条旧空 ManifestUrl 警告。未切换打包或写版本目录。
 
 <a id="02-c"></a>
 ## 02-C　依赖图与原因链
