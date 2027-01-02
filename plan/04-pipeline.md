@@ -82,7 +82,9 @@
 - [x] **04-C03** 实现写任务互斥、取消检查、提交前最终检查和单次收尾。模拟两个进程争用同一工程以及两个工程写同一输出，第二个请求不应污染第一个请求的状态。
 - [x] **04-C04** 用可延迟完成的外部工具替身验证取消顺序。工具退出或确认安全停止之前，不删除它使用的临时文件，晚到事件不能让取消结果翻转为成功。
 
-> 验证 | 04-C01,04-C02,04-C03,04-C04 | D:/HU04-20270102 下 python -B check.py 04C-03 help；python -B locks.py Dev 04C-03；独立探针 HU04.Slate | Editor 和常规退出 0，108/108、失败 0；EntryRoutes 各工具失败不回退，EntryPanel 仅通知一次。Slate 实例 1/1 提示未生成新版本，真实 CLI 非法版本退出 1 且记录 Legacy RunId | Dev/Saved/HotUpdateBuild/Verification/04C-03/new-cases.json、InvalidBase/editor.log、04C-panel01/Panel/Report/index.json；04C-03/Lock/checked.json：进程 99660 持有，90896 两种冲突均 0 步、一次完成，100980 重试均 7 步通过；延迟替身最后写入后才清理，提交前取消零提交，提交中按实际结果返回
+> 验证 | 04-C01,04-C02,04-C03,04-C04 | D:/HU04-20270102 下 python -B check.py 04C-verify01 final targets help；run.py Final 04C-fix01/Tests tests HotUpdate.Core.Pipeline+HotUpdate.Editor.Pipeline+HotUpdate.Core.Config.Results；locks.py Final 04C-fix01；panel04C.py 04C-fix01 04C-panel-red02 04C-fix01 | Win64 三目标、依赖及 Automation 退出 0，常规 112/112、定向 22/22、独立 Slate 2/2。三个面板收到 NoChanges 均不报成功、历史刷新 0；成功对照刷新 1。入口失败不回退，非法首包 Legacy 退出 1。真实 UE 进程 108020 持有，104364 两类冲突均 0 步、完成一次，98376 重试各 7 步。原路径替换后拒写且保留两目录，重试成功；延迟工具尾写后清理，提交前取消零提交，提交中报告真实结果 | 各副本 Saved/HotUpdateBuild/Verification/ 下 Final 04C-verify01/audit.json、04C-fix01/handoff.json、Lock/checked.json、InvalidBase/editor.log；Dev 04C-fix01/Panel/Report/index.json
+
+**归属复核**　同轮项目和输出路径规范化后相同只取一把锁，其他请求仍会冲突。工作目录除 `.owner` 外，还比对创建时持有的目录句柄对应的卷和文件 ID（非 Windows 使用设备号和 inode）。无法确认归属时不经该目录写入共享配置，不递归清理，保留诊断。这里只在 Win64 实测，正式入口仍走旧 Builder。
 
 <a id="04-d"></a>
 ## 04-D　验收与回退
