@@ -17,10 +17,10 @@
 >
 > **验收**　按 K2 验证 1.0.2 的三种版本身份。显式错误文件不能回退自动查找，无本地注册记录的合法基线仍可解析。
 
-- [ ] **03-A01** 将 [现有补丁 Builder](../Plugins/HotUpdatePlugin/Source/HotUpdateEditor/Private/HotUpdatePatchPackageBuilder.cpp) 中 `LoadBaseFileManifest`、`ExtractVersionFromManifest` 和 `BuildAndRegisterManifest` 的基准解析收敛到一处。只读查找现有路径，避免预览调用会顺带保存迁移结果的 `LoadVersionRegistry`。
-- [ ] **03-A02** 显式指定基线时必须使用指定文件。不存在、不可读或不匹配时失败，不偷偷搜索别的版本。自动查找保留新旧目录顺序。版本通过现有 `FHotUpdateVersionInfo::FromString` 校验，禁止以字符串字典序比较版本。
-- [ ] **03-A03** 从请求、文件和注册表交叉确认平台、目标版本、基准版本、资产格式。显式指定的可移植基线允许没有本地注册记录。若记录存在且关系冲突、跨平台、成环或目标等于基准，要给出可操作错误。
-- [ ] **03-A04** 解析不修改传入请求。以链式补丁为例，下表是必须用测试锁定的映射。
+- [x] **03-A01** 将 [现有补丁 Builder](../Plugins/HotUpdatePlugin/Source/HotUpdateEditor/Private/HotUpdatePatchPackageBuilder.cpp) 中 `LoadBaseFileManifest`、`ExtractVersionFromManifest` 和 `BuildAndRegisterManifest` 的基准解析收敛到一处。只读查找现有路径，避免预览调用会顺带保存迁移结果的 `LoadVersionRegistry`。
+- [x] **03-A02** 显式指定基线时必须使用指定文件。不存在、不可读或不匹配时失败，不偷偷搜索别的版本。自动查找保留新旧目录顺序。版本通过现有 `FHotUpdateVersionInfo::FromString` 校验，禁止以字符串字典序比较版本。
+- [x] **03-A03** 从请求、文件和注册表交叉确认平台、目标版本、基准版本、资产格式。显式指定的可移植基线允许没有本地注册记录。若记录存在且关系冲突、跨平台、成环或目标等于基准，要给出可操作错误。
+- [x] **03-A04** 解析不修改传入请求。以链式补丁为例，下表是必须用测试锁定的映射。
 
 | 1.0.2 的数据 | 值 |
 | --- | --- |
@@ -28,6 +28,11 @@
 | 新注册表记录的 `baseVersion` | 1.0.1 |
 | RootBaseVersion、新 `manifest.json` 和 `filemanifest.json` 的 `baseVersion` | 1.0.0 |
 | 继承的最小包容器、第一补丁容器、本次新容器的 `version` | 分别为 1.0.0、1.0.1、1.0.2 |
+
+**2027-01-02 · 03-A**　主仓库 `82a2bea`、插件 `fae99b3 → 9d4b92c`。下文各运行号相对 `D:/HU03-20270102/<副本>/Saved/HotUpdateBuild/Verification/`。`FHotUpdatePatchBaselineResolver::Resolve` 是预览的唯一基准解析入口，复用 02-D 的 Build 读取模式。实际 `ExtractVersionFromManifest` 在 Utils 而非 Builder，插件内无调用；按本节边界不更换正式构建、注册和 CLI 入口。注册表没有独立格式字段，不能用 `utocPath` 推断；保留清单资产格式和请求模式，待 03-C 按变更类型判定。
+
+> 验证 | 03-A01,03-A02 | Dev 执行 `python -B check.py 03A-01`，Sample 在 `HU03.Baseline.Core` 运行前独占锁定显式文件，释放后另起进程复测 | Editor 5/5、常规发现/执行/通过 69/69/69，失败 0，退出 0；Baseline 六项覆盖四层目录和三处表。实盘两轮各执行 50 例，阻断 15→14，仅锁定项从 InvalidManifest 恢复；无效、缺失及错版显式文件均未改读有效默认文件。旧表未迁移 | Dev `03A-01/review.json`、`03A-standalone02/checks.json`（无 PCH 3/3）；Sample `03A-resolve01/Locked/lock.json`、`03A-resolve01/checked.json`
+> 验证 | 03-A03,03-A04 | `HU03.Baseline.Old` 对照旧 ValidateConfig，`python -B audit_A.py 03A-resolve01` 核对 W1–W4 共 10 份真实清单、注册表和附属文件；运行 `HotUpdate.Core.Plan.Baseline` | 旧校验放行同版、倒序及 1..2；新解析按数值拒绝并拦截跨平台、跳过历史来源及成环。每轮自动、显式、无表三种读取共 30 例身份一致，请求未变。W1/W2 的 1.0.2 双清单根为 1.0.0、注册直接基准为 1.0.1；W3/W4 仅核对已有来源并验证新来源映射，未生成实包。两轮探针各 1/1，退出 0 | Sample `03A-control01/Observe/old.json`、`03A-resolve01/Observe/resolved.json`；`C/Private/Tests/PatchBaselineResolverTests.cpp` 的 Chain、Versions、HistoricalOrigins
 
 <a id="03-b"></a>
 ## 03-B　单一差异算法

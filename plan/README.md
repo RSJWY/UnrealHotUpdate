@@ -27,7 +27,7 @@
 | [00 基线与测试样本](00-baseline.md) | 无 | 能重放现有构建，区分已知问题和回归 | 已验收 |
 | [01 模块与迁移边界](01-modules.md) | 00 | Core 可独立编译，旧入口、类型和配置仍可用 | 已验收 |
 | [02 资源快照与依赖](02-snapshot.md) | 01 | 新旧清单可读，每个入选项可追溯 | 已验收 |
-| [03 差异与补丁计划](03-patch-plan.md) | 02 | 无副作用预览，能区分无变化、删除和缺失 | 待实施 |
+| [03 差异与补丁计划](03-patch-plan.md) | 02 | 无副作用预览，能区分无变化、删除和缺失 | 进行中 |
 | [04 构建执行与取消](04-pipeline.md) | 03 | 统一同步和异步路径，失败不继续，完成只通知一次 | 待实施 |
 | [05 打包、校验与提交](05-artifacts.md) | 04 | 三类构建迁移，真实产物可校验，注册失败可恢复 | 待实施 |
 | [06 分包与首包审计](06-chunks.md) | 02、05 | 最小包计划能与实际 Chunk 和首包身份核对 | 待实施 |
@@ -98,3 +98,4 @@
 | [02-B 统一键和源记录](02-snapshot.md#02-b) | 692bc69 / 1519a6d | 沿用 02-A 验证根。Dev `02B-01`、`02B-02` 三目标退出 0，常规 50/50，Core 独立编译 21/21。Sample `02B-pair01/cross-root.json` 两盘三版两范围字节一致；`02B-lock02/checked.json` 实盘锁定阻断、释放恢复。 | 外部边排序和参数拆分已复核，保留空 URL 警告。旧入口不变。下一步 `./plan/Test-Plan.ps1 -Task 02-C01`。 |
 | [02-C 依赖图与原因链](02-snapshot.md#02-c) | ec1361c / 187ff8e | Dev `02C-02` 常规 56/56，8193 节点各查询一次；Sample `02C-reference01`、`02C-pair02/graph-comparison.json` 独立校验四种策略，96 组共 7144 条最短路径对齐。 | 首轮输入变化，重编并在两盘使用同版源码复核。图不判断发布；未改正式打包。下一步 `./plan/Test-Plan.ps1 -Task 02-D01`。 |
 | [02-D 兼容读取和持久化](02-snapshot.md#02-d) | c48b983 / fae99b3 | `D:/HU02-20270102/Final/Saved/HotUpdateBuild/Verification/02D-clean02/audit.json`：三目标退出 0、常规 63/63、PIE 1/1。Sample `02D-pair02` 20 次扩展往返、11 对旧报告一致；`02D-cli01` 12 条 CLI 正负例；`02D-ufs01-W1`、`02D-ufs01-W2` 各重放 UFS 补丁。 | 02 全部 16 项已验收。两轮漏检、独立编译缺头和探针链接失败均已复测。扩展默认不写，最小包范围判断仍留给 03-B02。下一步 `./plan/Test-Plan.ps1 -Task 03-A01`，本次止于 02。 |
+| [03-A 明确版本身份](03-patch-plan.md#03-a) | 82a2bea / 9d4b92c | `D:/HU03-20270102/` 各副本 `Saved/HotUpdateBuild/Verification/`：Dev `03A-before/baseline.json`、`03A-01` 常规 63→69 全过；Sample `03A-resolve01/checked.json` 真实历史 10 份、锁定/释放各 50 例，原始 33 份文件未变。 | 旧版构建期间新增的 3 个源文件触发前后差异，已对齐旧版 1430 项和新版 1433 项。W3/W4 旧清单 3 个纯 Pak 继承时类型字符串改变，来源和文件逐项一致，见 `legacy-type-observation.json`。保留空 URL 警告；未切换正式打包。下一步 `./plan/Test-Plan.ps1 -Task 03-B01`。 |
