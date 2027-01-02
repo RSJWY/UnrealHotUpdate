@@ -43,10 +43,10 @@
 >
 > **验收**　用 K2 的精确键集对照。只删、混删、排除、读失败、无变化五类分别检查原因码，不能只断言总数。
 
-- [ ] **03-B01** 把 `HotUpdateUtils::CalculateAssetDiff` 的集合比较提取为无 I/O 的 `CompareSnapshots`。基准和当前条目以规范键作并集，独立产生 Added、Modified、Unchanged 和缺失候选。稳定排序。旧的 `CompareManifests` 走同一算法，路径和版本显示分开。
-- [ ] **03-B02** 先核对扫描完整性与收集范围。键从范围消失不等于从磁盘删除。范围变化标为 `OutOfScope`，文件状态无法核实时为 `Unknown`。已确认删除才归入 Deleted。旧基线没有范围摘要时，只针对缺失键逐项追查，不能把全部旧清单拒之门外。
-- [ ] **03-B03** 依赖边变化单独记录 `DependencyChanged`。历史未知时不报假变化。相同源哈希但依赖或 Cook 条件可能改变输出时，标记待复核，提供扩大 Cook 范围的依据。没有确证不能只按依赖边变化自动重发所有上游资产。
-- [ ] **03-B04** 新增与修改展示旧值、新值、源大小、原因和依赖路径。分别统计「实际将打包的源字节总和」「相对基线增减」「预计需要 Cook 的包数」。同键去重，删除不抵扣本次下载量。没有实测数据时不显示压缩后大小。
+- [x] **03-B01** 把 `HotUpdateUtils::CalculateAssetDiff` 的集合比较提取为无 I/O 的 `CompareSnapshots`。基准和当前条目以规范键作并集，独立产生 Added、Modified、Unchanged 和缺失候选。稳定排序。旧的 `CompareManifests` 走同一算法，路径和版本显示分开。
+- [x] **03-B02** 先核对扫描完整性与收集范围。键从范围消失不等于从磁盘删除。范围变化标为 `OutOfScope`，文件状态无法核实时为 `Unknown`。已确认删除才归入 Deleted。旧基线没有范围摘要时，只针对缺失键逐项追查，不能把全部旧清单拒之门外。
+- [x] **03-B03** 依赖边变化单独记录 `DependencyChanged`。历史未知时不报假变化。相同源哈希但依赖或 Cook 条件可能改变输出时，标记待复核，提供扩大 Cook 范围的依据。没有确证不能只按依赖边变化自动重发所有上游资产。
+- [x] **03-B04** 新增与修改展示旧值、新值、源大小、原因和依赖路径。分别统计「实际将打包的源字节总和」「相对基线增减」「预计需要 Cook 的包数」。同键去重，删除不抵扣本次下载量。没有实测数据时不显示压缩后大小。
 
 ### 缺失与删除的第一版策略
 
@@ -60,6 +60,11 @@
 | 源读取失败、旧文件无法解释 | Blocked / IncompleteScan | 展示失败原因和重扫入口，不能落入无变化分支 |
 
 这是拟新增的保守发布策略，实施前先完成 00 的回归样本。历史版本比较仅显示结论，不限制打开或导出。首轮不承诺通过删除清单项、空包或覆盖文件让旧 Pak/IoStore 资源失效。
+
+**2027-01-02 · 03-B**　主仓库 `d9d5144`、插件 `9d4b92c → fc4981c`。`HotUpdateDiff::CompareSnapshots` 只读冻结值；采集侧为缺失规范键提供证据，不能把空结果当成已核实删除。`bHistoryOnly` 只输出历史清单的四类差集，状态 `Compared` 不授权发布。旧 Builder 仍直接依赖 `HotUpdateUtils::CalculateAssetDiff`，所以只将该方法改为兼容转发，保留原枚举范围、输出次序、追加语义和描述，不在正式打包时启用阻断策略。
+
+> 验证 | 03-B01,03-B02 | Dev `python -B check.py 03B-02`；Sample 旧版与新版 `HU03.History`，`python -B audit_B.py 03B-history02 03B-unit03` | Editor 5/5，常规发现/执行/通过 75/75/75，失败 0；新版探针 3/3，退出均为 0。70 对历史清单 14006 行及 122 组旧 API 的分类、哈希、大小与原值一致；无版本号不再展示路径。W3/W4 各 10 个缺失键：旧表无证据 Unknown，逐键确认范围后 OutOfScope，恢复范围 259 未变、删除 0。仅删、混删和同哈希改名均阻断，读错或截断不算删除 | Dev `03B-02/review.json`、`03B-unit03/checks.json`（独立 8/8）；Sample `03B-before01`、`03B-utility01`、`03B-history02/Observe/adapter-checked.json`、`03B-history02/checked.json`
+> 验证 | 03-B03,03-B04 | `HotUpdate.Core.Diff`、`HU03.History.Diff` 对照 02-D 扩展、逆序输入和无扩展历史，另改边、Cook 条件和 Body 源记录 | W1/W2 三组 K2 增改源字节/相对增量/变更 UE 包数分别 36354/+10812/2、25/0/0、36379/+10812/2；仅删 tuning 为 0/−25/0。Hero 仅变边时单列 DependencyChanged 和复核，不重发；旧边未知不报变化。修改 Body 可查 Hero → Body。相同键数但边过期的图、状态与类型不符均阻断 | Dev `03B-red01/Tests/Report/index.json`、`03B-02/Tests/Report/index.json`；Sample `03B-history02/Observe/diff.json`（51 组，含完整工程和五键投影）
 
 <a id="03-c"></a>
 ## 03-C　构造 `FHotUpdatePatchPlan`
