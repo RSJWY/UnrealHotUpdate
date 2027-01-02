@@ -17,10 +17,20 @@
 >
 > **验收**　给出直接根与扩展项的分列结果。空收集、只有 UFS、注册表未就绪三条路径均有独立结果，超时不是空快照。
 
-- [ ] **02-A01** 对照 `FHotUpdatePackagingSettingsHelper::ParsePackagingSettings`、`CollectMapsToCook`、`CollectAlwaysCookAssets`、`CollectStagedFilesAsUFS` 和 `FHotUpdateAssetFilter`，把直接选中的根、依赖扩展和排除规则分开记录。旧默认选择范围先保持一致，新增策略放到 [06](06-chunks.md)。
-- [ ] **02-A02** 建议增加 `C/Private/Assets/ProjectInputCollector.cpp`。游戏线程读取打包设置、地图、AssetRegistry、插件挂载点和自定义选区，记录输入来自哪个设置或手动选择。确认注册表就绪，允许取消与超时。避免每层递归都 `SearchAllAssets`。
-- [ ] **02-A03** 不再从后台临时调用会加载模块或访问 UObject 的 `CollectDependenciesAndFilterEngine`。将查询结果冻结为普通值类型，后台只读文件、计算哈希和排序。对未保存的相关包提示先保存或明确使用磁盘状态，预览不得执行自动保存。
-- [ ] **02-A04** 拆分采集源接口，允许测试提供内存资源和直接依赖表。生产使用当前项目适配器，测试不必启动实际 Cook。
+- [x] **02-A01** 对照 `FHotUpdatePackagingSettingsHelper::ParsePackagingSettings`、`CollectMapsToCook`、`CollectAlwaysCookAssets`、`CollectStagedFilesAsUFS` 和 `FHotUpdateAssetFilter`，把直接选中的根、依赖扩展和排除规则分开记录。旧默认选择范围先保持一致，新增策略放到 [06](06-chunks.md)。
+- [x] **02-A02** 建议增加 `C/Private/Assets/ProjectInputCollector.cpp`。游戏线程读取打包设置、地图、AssetRegistry、插件挂载点和自定义选区，记录输入来自哪个设置或手动选择。确认注册表就绪，允许取消与超时。避免每层递归都 `SearchAllAssets`。
+- [x] **02-A03** 不再从后台临时调用会加载模块或访问 UObject 的 `CollectDependenciesAndFilterEngine`。将查询结果冻结为普通值类型，后台只读文件、计算哈希和排序。对未保存的相关包提示先保存或明确使用磁盘状态，预览不得执行自动保存。
+- [x] **02-A04** 拆分采集源接口，允许测试提供内存资源和直接依赖表。生产使用当前项目适配器，测试不必启动实际 Cook。
+
+**2027-01-02 · 02-A**　`870807e / 99daead → f2ef4cd`。本阶段验证根 `D:/HU02-20270102/`，下文 `Dev`、`Sample` 等简称指副本各自的 `Saved/HotUpdateBuild/Verification/`。`Dev` 与主工程输入一致；`Sample` 独立重放 00-C 的真实源增量，临时探针仅在副本编入。新入口 `FHotUpdateProjectInputAdapter::Collect` 在游戏线程通过 `IHotUpdateProjectInputSource` 采集；冻结值保留规则、直接根原因、直接边和只遍历不入选的外部包，不在工作线程重查依赖。旧 Builder 仍走原路径，包括旧增量 Cook 的依赖收集。
+
+> 验证 | 02-A01 | 分别在新进程运行 HU02.Base.Legacy 和 HU02.Sample.Collect，逐版 compare_inputs.py；用旧方法分查 Hard、Soft 对照 | 三版各 1/1，退出 0。直接包根 31/32/32、扩展 217/217/217、UFS 各 2，合计 250/251/251；与 W1、W2 的键、源大小和哈希差异 0。首版另列 109 个排除项，其中 67 个外部包仅遍历 | Sample/02A-legacy01 各版 legacy.json、comparison.json；Sample/02A-project02/EditorProbe/verified.json、各版 frozen.json；Project.LegacyScope
+> 验证 | 02-A02 | 隔离探针 -run=HU02Inspect 冷启动三次，与编辑器逐版 pair.py；另跑 Memory.Registry、Project.PluginAndCustom | 三次退出 0，游戏线程从未全查到全查完成，130 个挂载根。两种选区共 6 对的根、扩展、类、直接边与文件一致；超时、同步迟返、取消、注册表不可用及中途重扫均非成功空结果 | Sample/02A-project02/Commandlet 各版 editor.log、verified.json，contexts.json；Dev/02A-02/Tests/Report/index.json
+> 验证 | 02-A03,02-A04 | GameUpdateEditor Win64 Development；Automation RunTests 常规组含 HotUpdate.Core.Snapshot.Input；cl /Zs /Y- 独立检查 | 对照完整编译 612/612、常规 32/32；最终增量 5/5、发现/执行/通过 40/40/40，失败跳过 0，均退出 0。新增内存 5、项目 3：空、仅 UFS、缺包、脏包、后台零访问、源销毁后读冻结值均通过。独立编译 6/6，1412 项输入不变，无 Cook | Dev/02A-before/Editor、02A-before-serial/Tests、02A-02/review.json、02A-02-post/inputs.json、02A-standalone02/checks.json；Sample/02A-project02 各版 unchanged.json
+
+**白名单范围**　显式追加 00 的三个白名单目录后为 260/261/261。多出的 10 键来自 `/Game/Startup` 下 2 个根和经引用进入的 7 个引擎资源、1 个 TestPlugin 资源；每版均与 W3/W4 首包这 10 项的源哈希和大小一致。旧最小包第一补丁只取默认范围，不能据此判定这 10 项已删除。后两版 261 是同范围扫描结果，不是重打的最小包；范围变化判定留给 03-B02。
+
+**复测**　首轮常规测试与另一副本构建争用 `Build.bat`，停在 TurnkeySupport 超时；串行复测通过。`02A-project01/EditorProbe` 在末版才读盘，首版 Hero 和 tuning 对照失效，改为逐版当场留样。`02A-project01/contexts.json` 另发现 ControlRig 的旧类名仅在 Commandlet 出现，经 `FCoreRedirects` 解析后 `02A-project02` 两种入口一致。最终常规测试有 1 条旧空 ManifestUrl 警告。
 
 <a id="02-b"></a>
 ## 02-B　统一键和记录结构

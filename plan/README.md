@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | [00 基线与测试样本](00-baseline.md) | 无 | 能重放现有构建，区分已知问题和回归 | 已验收 |
 | [01 模块与迁移边界](01-modules.md) | 00 | Core 可独立编译，旧入口、类型和配置仍可用 | 已验收 |
-| [02 资源快照与依赖](02-snapshot.md) | 01 | 新旧清单可读，每个入选项可追溯 | 待实施 |
+| [02 资源快照与依赖](02-snapshot.md) | 01 | 新旧清单可读，每个入选项可追溯 | 进行中 |
 | [03 差异与补丁计划](03-patch-plan.md) | 02 | 无副作用预览，能区分无变化、删除和缺失 | 待实施 |
 | [04 构建执行与取消](04-pipeline.md) | 03 | 统一同步和异步路径，失败不继续，完成只通知一次 | 待实施 |
 | [05 打包、校验与提交](05-artifacts.md) | 04 | 三类构建迁移，真实产物可校验，注册失败可恢复 | 待实施 |
@@ -94,3 +94,4 @@
 | [01-B 旧类型与路径](01-modules.md#01-b) | 36dfba3 / 8cbeb6b | `D:/HU01-20270102/Dev/Saved/HotUpdateBuild/Verification/`：`01B-01/Paths` 13/13，`01B-before02`、`01B-compare01` 各 1/1；`audit.json` 139 项一致。旧类型、设置、蓝图、面板和只读查找均已核对。 | 初次探针统计只识别 HotUpdate 前缀，修正外部报告读取后重新采样。仅迁移路径，不改旧注册和打包入口。下一步 `./plan/Test-Plan.ps1 -Task 01-C01`。 |
 | [01-C 请求、结果与工具边界](01-modules.md#01-c) | 6015048 / ef1614a | `D:/HU01-20270102/Dev/Saved/HotUpdateBuild/Verification/`：`01C-03/Auto` 22/22，`01C-pair01` 入口重放 1/1，`01C-smoke02/checked.json` 真实单文件 Pak 生成、列包、校验与解包通过。 | 真实工具仅测非资产；IoStore 三件套使用替身，不替代后续实包验收。未切换正式入口。下一步 `./plan/Test-Plan.ps1 -Task 01-D01`，干净副本验证三目标、独立编译和旧入口。 |
 | [01-D 迁移边界验收](01-modules.md#01-d) | 52106df / 99daead | `D:/HU01-20270102/Clean/Saved/HotUpdateBuild/Verification/`：`01D-02` 三目标退出 0，自动化 32/32、PIE 1/1；`01D-standalone` 25/25，旧表及基准选择、真实自定义 Pak 与 IoStore 三件套通过。`Final/Saved/HotUpdateBuild/Verification/01D-W1b` 重放三版，00 对照差异 0。 | 01 全部 15 项已验收。修复缺失头依赖，保留空 URL 和导航警告记录。正式打包仍走原入口，W3/W4 误删等旧偏差尚未修正。下一步 `./plan/Test-Plan.ps1 -Task 02-A01`，本次不启动 02。 |
+| [02-A 拆出输入采集](02-snapshot.md#02-a) | 870807e / f2ef4cd | `D:/HU02-20270102/` 各副本 `Saved/HotUpdateBuild/Verification/`：Dev `02A-02` 常规 40/40、`02A-standalone02` 6/6；Sample `02A-project02/contexts.json` 三版两种范围的编辑器与 Commandlet 结果一致。 | 首轮构建争用超时、跨版取样和旧类名差异均已复测。保留原白名单范围可找回全部 10 个未变键，未切换打包。下一步 `./plan/Test-Plan.ps1 -Task 02-B01`。 |
