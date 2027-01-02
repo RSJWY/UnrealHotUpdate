@@ -17,10 +17,12 @@
 >
 > **验收**　将每个步骤 ID 追加到记录器，检查三种模式和预览顺序，任一步失败后不会调用后续业务步骤。
 
-- [ ] **04-A01** 在 `C/Public/Build/` 定义执行入口、结果、取消句柄、只读进度快照。在 `C/Private/Pipeline/` 实现串行步骤表和执行器。第一版使用静态步骤列表，不做全局插件注册系统或通用任务图。
-- [ ] **04-A02** 每步声明稳定的 StepId、执行线程、所需输入和输出。同步步骤返回 Continue、Skipped、StopNoChanges、Blocked、Failed 或 Cancelled，加诊断列表。异步调度只由执行器负责，步骤不得自行广播整个构建完成。
-- [ ] **04-A03** 最终状态为 Succeeded、NoChanges、Blocked、Failed、Cancelled。只有成功提交才为 Succeeded。NoChanges 对旧自动化保持正常退出，面板明确显示没有新版本。无法启动的请求也应返回一次可识别的结果。
-- [ ] **04-A04** 每次创建独立上下文和 RunId，步骤传递上下文引用，订阅者只读进度副本。禁止把上一轮的 `CurrentConfig`、`CurrentResult`、取消标记或 Chunk 计数器当作下一轮输入。
+- [x] **04-A01** 在 `C/Public/Build/` 定义执行入口、结果、取消句柄、只读进度快照。在 `C/Private/Pipeline/` 实现串行步骤表和执行器。第一版使用静态步骤列表，不做全局插件注册系统或通用任务图。
+- [x] **04-A02** 每步声明稳定的 StepId、执行线程、所需输入和输出。同步步骤返回 Continue、Skipped、StopNoChanges、Blocked、Failed 或 Cancelled，加诊断列表。异步调度只由执行器负责，步骤不得自行广播整个构建完成。
+- [x] **04-A03** 最终状态为 Succeeded、NoChanges、Blocked、Failed、Cancelled。只有成功提交才为 Succeeded。NoChanges 对旧自动化保持正常退出，面板明确显示没有新版本。无法启动的请求也应返回一次可识别的结果。
+- [x] **04-A04** 每次创建独立上下文和 RunId，步骤传递上下文引用，订阅者只读进度副本。禁止把上一轮的 `CurrentConfig`、`CurrentResult`、取消标记或 Chunk 计数器当作下一轮输入。
+
+> 验证 | 04-A01,04-A02,04-A03,04-A04 | D:/HU04-20270102 下 python -B check.py 04A-01，GameUpdateEditor Win64 Development + 常规 Automation | 编译 38/38、发现/执行/通过 95/95/95，退出均 0。OrderedSteps 对齐 7/10/9 步和各 2 步预览，FailEachStep 覆盖 26 处失败、单次通知和重试，Terminals 与 RunIsolation 核对提交确认、无变化、启动失败及取消隔离 | Dev/Saved/HotUpdateBuild/Verification/04A-01/audit.json、new-cases.json，HotUpdateBuildPipelineTests.cpp
 
 ### 三种流程
 
