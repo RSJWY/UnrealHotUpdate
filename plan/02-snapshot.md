@@ -82,9 +82,17 @@
 4. `/Script` 等非文件引用单列，不能生成虚假待打包文件。引擎资源可记录为已有提供方，需核对实际首包覆盖。软引用受策略影响，不自动等价于启动必需。
 5. 对硬引用目标缺失、被排除、位于不可用的延迟包，分别保留根到目标的路径。允许外部提供的项目必须能给出来源证据。无法证明时交给 03、06 判断。
 
-- [ ] **02-C01** 以 `Map → Hero → Body` 和另一个根共享 Body 的样本验证去重。添加 `A → B → A` 以及同一对节点的不同边类型，确保可终止、边完整、输出稳定。
-- [ ] **02-C02** 记录扫描条目数、唯一查询次数、耗时和源字节量。大图的展开只在用户请求时生成展示树，避免把所有传递路径序列化到快照。
-- [ ] **02-C03** 给每条关系保留起点、终点和边类型。用同一组样本检查四种依赖策略，验证最短路径在重复运行和打乱输入后稳定，且不同父边均可查询。
+- [x] **02-C01** 以 `Map → Hero → Body` 和另一个根共享 Body 的样本验证去重。添加 `A → B → A` 以及同一对节点的不同边类型，确保可终止、边完整、输出稳定。
+- [x] **02-C02** 记录扫描条目数、唯一查询次数、耗时和源字节量。大图的展开只在用户请求时生成展示树，避免把所有传递路径序列化到快照。
+- [x] **02-C03** 给每条关系保留起点、终点和边类型。用同一组样本检查四种依赖策略，验证最短路径在重复运行和打乱输入后稳定，且不同父边均可查询。
+
+**2027-01-02 · 02-C**　`ec1361c / 1519a6d → 187ff8e`。`FHotUpdateDependencyGraph::Build` 在完整直接边上建立双向索引，用队列计算策略可达键及一条前驱边；查询时才生成路径。`TraceIncomplete` 只追查同一次失败采集留下的包边，不生成文件集合。`Unknown` 不补历史关系。外部证据、排除、缺失和不可用延迟包可查，图本身不判定首包已覆盖或允许发布。
+
+> 验证 | 02-C01 | GameUpdateEditor Win64 Development；Automation 常规组含 DependencyCycle、DependencyStability、DependencyEvidence、DependencyIncomplete、DependencyUnknown、DependencyLargeGraph | 编译 5/5，发现/执行/通过 56/56/56，失败跳过 0，退出 0。环和重复边样本共 11 条唯一边，Body 的 4 条父边保留；缺失硬边可追回指定父边，取消未查目标不报缺失。独立编译 3/3 | Dev/02C-02/review.json、Tests/Report/index.json、02C-standalone/checks.json；DependencyGraphTests.cpp
+> 验证 | 02-C02 | DependencyLargeGraph 在带回边和多分支的内存图上建索引，再按需查末端 | 8193 项、8193 次唯一查询、16384 条直接边、模拟源 8590983168 字节，本次建图 0.013310999 秒；最短路径 4096 跳，查询计数不变。图查询前后 B 的序列一致 | Dev/02C-02/Tests/editor.log 的 DependencyLargeGraph: ScannedEntries；Sample/02C-pair02/HU02Graph.cpp
+> 验证 | 02-C03 | oracle.py 02C-reference01 从 B 的冻结序列独立逐层求距离；dual.py 02C-pair02 HU02Graph、graph_check.py 02C-pair02 | D/E 两盘各三版、两范围、全根与仅 Map 两种视图、四策略共 96 组，7144 条路径的端点、逐跳边、最短距离及逆序重建结果一致，退出 0。1.0.1 默认 1584 条直接边，IncludeAll、HardOnly、SoftOnly、None 分别可达 251/148/48/34 个文件，查询包 316/147/113/32；仅 Map 时删除内存中的 Body 记录，None 下仍可查 Map → Hero → Body 硬边 | Sample/02C-reference01/summary.json、02C-pair02/graph-comparison.json、Observed 各版的 standard-graph.json 和 standard-map.json
+
+**复核**　`02C-01` 测试运行期间有新的测试断言写入，输入复核检出差异；`02C-pair01` 两副本也未同时包含最终的历史未知处理。验收只取上述第二轮，三副本插件源均与提交内容一致。开发副本仍有 1 条空 ManifestUrl 警告。仅 Map 和缺项观察使用真实样本的内存投影，不改动项目资产。
 
 <a id="02-d"></a>
 ## 02-D　兼容读取和持久化
