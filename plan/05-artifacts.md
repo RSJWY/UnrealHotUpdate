@@ -17,12 +17,17 @@
 >
 > **验收**　分别测 0 退出缺目标、1 退出有旧文件、Skip 跨平台、IoStore 缺元数据、纯 UFS。记录命令参数和工具调用次数。
 
-- [ ] **05-A01** 从 `FHotUpdatePackageHelper::CompileProject / CookAssets / GetPatchCookedPlatformDir` 提取工具调用，保留平台参数和已有的增量模式。命令参数按实际平台转义，覆盖含空格、中文路径。工具结果记录启动状态、退出码、耗时、脱敏日志和本次输出目录。
-- [ ] **05-A02** 禁止把空增量列表传入表示全量的旧重载。Full 明确执行全量，Incremental 仅发送计划中的包，None 不启动 Cook，Skip 只验证已有产物。不要顺便变更基础包 UAT 的原生 Cook 方式。
-- [ ] **05-A03** 新增 `ValidateCookOutputs`。按计划逐包解析实际的 `.uasset` 或 `.umap`，验证需要的伴随文件。处理 `.uexp`、`.ubulk`、`.m.ubulk`、`.ubulk2`、`.uptnl` 的现有匹配方式，区分可选与必需项。不能要求每个包都存在所有扩展名。
-- [ ] **05-A04** 移除通过「任一目标文件存在」接受非零退出码的路径。默认非零失败。若特定工具确有可接受的返回码，必须记录平台、版本和验证样例，且仍需证明所有目标均正确生成。旧文件存在本身不能证明本次成功。
-- [ ] **05-A05** 建立本机 Cook 缓存记录，包含平台、纹理、引擎、资产格式、相关设置、已覆盖的源及依赖摘要、输出清单与元数据摘要。写入成功后才能用于下次 Skip。检测未知、跨平台或过期输入时引导重新 Cook，提供明确迁移提示，禁止自动使用无法证明来源的旧缓存。
-- [ ] **05-A06** IoStore 有 UE 包时检查 `<CookDir>/<项目>/Metadata/packagestore.manifest` 和 `scriptobjects.bin`。保留 `Saved/HotUpdateBuild/IoStoreCook/<平台>/` 与传统 Cook 路径分离。纯 UFS 变化不强制要求 IoStore 元数据。
+- [x] **05-A01** 从 `FHotUpdatePackageHelper::CompileProject / CookAssets / GetPatchCookedPlatformDir` 提取工具调用，保留平台参数和已有的增量模式。命令参数按实际平台转义，覆盖含空格、中文路径。工具结果记录启动状态、退出码、耗时、脱敏日志和本次输出目录。
+- [x] **05-A02** 禁止把空增量列表传入表示全量的旧重载。Full 明确执行全量，Incremental 仅发送计划中的包，None 不启动 Cook，Skip 只验证已有产物。不要顺便变更基础包 UAT 的原生 Cook 方式。
+- [x] **05-A03** 新增 `ValidateCookOutputs`。按计划逐包解析实际的 `.uasset` 或 `.umap`，验证需要的伴随文件。处理 `.uexp`、`.ubulk`、`.m.ubulk`、`.ubulk2`、`.uptnl` 的现有匹配方式，区分可选与必需项。不能要求每个包都存在所有扩展名。
+- [x] **05-A04** 移除通过「任一目标文件存在」接受非零退出码的路径。默认非零失败。若特定工具确有可接受的返回码，必须记录平台、版本和验证样例，且仍需证明所有目标均正确生成。旧文件存在本身不能证明本次成功。
+- [x] **05-A05** 建立本机 Cook 缓存记录，包含平台、纹理、引擎、资产格式、相关设置、已覆盖的源及依赖摘要、输出清单与元数据摘要。写入成功后才能用于下次 Skip。检测未知、跨平台或过期输入时引导重新 Cook，提供明确迁移提示，禁止自动使用无法证明来源的旧缓存。
+- [x] **05-A06** IoStore 有 UE 包时检查 `<CookDir>/<项目>/Metadata/packagestore.manifest` 和 `scriptobjects.bin`。保留 `Saved/HotUpdateBuild/IoStoreCook/<平台>/` 与传统 Cook 路径分离。纯 UFS 变化不强制要求 IoStore 元数据。
+
+> 验证 | 05-A01,05-A02,05-A03,05-A04 | D:/HU05-20270102 下 python -B before.py 05A-red01；check.py 05A-final01 targets help；standalone.py 05A-final01；packet05A.py 05A-real02 rebuild Build（HU05CASE=Win Test）；legacy05A.py 05A-legacy01；oldfull05A.py 05A-legacy-full01 | 旧工具替身 1/1 复现退出 1 部分旧文件与 0 缺件误过、空列表变全量；新增 .ubulk2 断言旧版 0/1（UE 0，报告 2 错）。新版三目标、模块及 83 个独立编译单元退出 0，常规发现/执行/通过 121/121/121，失败 0。7 组平台参数各编译、Cook 一次；5 种必需旁文件缺件均阻断。带空格路径真实 UBT 1 次退出 0；旧 CLI 增量 Pak 和全量 IoStore 各 Cook 1 次退出 0，各 251 条源记录 | 各副本 Saved/HotUpdateBuild/Verification/ 下 Sample/05A-red01 的 checked.json、sidecar-red.json，Dev/05A-final01 的 review.json、compile.json、verified.json，Win Test/05A-real02/Build、Win Test/05A-legacy01、Tools/05A-legacy-full01 的 checked.json
+> 验证 | 05-A05,05-A06 | python -B unicode05A.py 05A-unicode03 05A-real02 PakIncremental PakSkip IoFull IoSkip PakRejectMissing IoRejectMissing PakRejectDependency PakRejectSource IoRejectSettings PakRejectPlatform UFS；audit05A.py | 11 个独立 UE 进程各发现/执行/通过 1/1/1，退出 0。中文及空格路径真实增量只发 Body、Hero、Icon，读回 6 文件；IoStore Full 无包参数，读回 10 文件含两份元数据。各一次 Cook，两个 Skip 均 0 次且 SHA-1 逐件相同。缺 Hero.uexp 或 scriptobjects.bin、换平台、改依赖/源/设置全部拒绝；纯 UFS 无产物、无 Cook。替身另测跨格式、同大小替换、缓存写失败和损坏后重建 | Win 中文/05A-unicode03 各操作的 commands.json、checked.json 和 precompiled.json；Dev/05A-final01/verified.json，HotUpdate.Core.Cooker.*
+
+**05-A 边界**　旧补丁在 Diff 前调用全量时没有目标清单，显式 `CookAllAssets` 仅核对本次 AssetRegistry 和适用元数据，不给 Skip 签发证明。旧补丁、自定义各调整一处全量调用；规划器与 Cook 共用五种后缀，避免旧计划先拒绝 `.ubulk2`。原生 Cook 在中文路径实测通过；该路径编译 Editor 时 MSVC 在无 BOM 的 UTF-8 响应文件对应的 PCH 路径报 C1083，关闭 UBA 仍失败，实测用输入一致的 `Win Test` 副本编译的模块独立复制，不是中文目录原地编译成功。未切默认入口。
 
 <a id="05-d"></a>
 ## 05-D　可恢复的本地提交
